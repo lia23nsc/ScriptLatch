@@ -1,0 +1,69 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  Title="ScriptLatch" Width="472" SizeToContent="Height" ResizeMode="CanMinimize"
+  WindowStartupLocation="CenterScreen" FontFamily="Microsoft YaHei UI" FontSize="14"
+  Background="#FFFFFF" Foreground="#131D35" UseLayoutRounding="True">
+  <Window.Resources>
+    <Style TargetType="TextBlock">
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style TargetType="Button">
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Background" Value="#2156EE"/>
+      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="Padding" Value="16,11"/>
+      <Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>
+      <Setter Property="RenderTransform"><Setter.Value><ScaleTransform/></Setter.Value></Setter>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border CornerRadius="8" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter Property="Opacity" Value="0.88"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.5"/></Trigger>
+              <Trigger Property="IsPressed" Value="True">
+                <Setter Property="RenderTransform"><Setter.Value><ScaleTransform ScaleX=".98" ScaleY=".98"/></Setter.Value></Setter>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </Window.Resources>
+  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Margin="30,26,30,24">
+      <DockPanel LastChildFill="False">
+        <Image x:Name="Mark" Width="34" Height="34"/>
+        <TextBlock Margin="10,0,0,0" FontFamily="Segoe UI" FontWeight="SemiBold" FontSize="19"
+                   VerticalAlignment="Center" Text="ScriptLatch"/>
+        <Border DockPanel.Dock="Right" Background="#EDF3FF" CornerRadius="7" Padding="10,5" VerticalAlignment="Center">
+          <TextBlock x:Name="Badge" FontSize="12" Foreground="#194BD0"/>
+        </Border>
+      </DockPanel>
+      <TextBlock x:Name="Heading" FontSize="23" FontWeight="SemiBold" Margin="0,24,0,8"/>
+      <TextBlock x:Name="Description" Foreground="#54617A" LineHeight="22"/>
+      <Border Margin="0,18,0,16" CornerRadius="9" Padding="15,11" Background="#F5F7FB">
+        <StackPanel>
+          <TextBlock x:Name="Address" FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="13" FontWeight="Medium"/>
+          <TextBlock x:Name="Entry" FontSize="12" Foreground="#53637F" Margin="0,5,0,0"/>
+        </StackPanel>
+      </Border>
+      <StackPanel x:Name="Credentials" Visibility="Collapsed" Margin="0,0,0,10">
+        <TextBlock x:Name="Label" Text="授权码" FontSize="13" Margin="0,0,0,7"/>
+        <TextBox x:Name="Code" MaxLength="40" Padding="8,8" FontSize="17" FontFamily="Consolas"
+                 CharacterCasing="Upper" BorderBrush="#98AFDC" VerticalContentAlignment="Center"/>
+      </StackPanel>
+      <StackPanel x:Name="Review" Visibility="Collapsed" Margin="0,0,0,10">
+        <TextBlock Text="重装说明（选填）" FontSize="13" Margin="0,0,0,6"/>
+        <TextBox x:Name="Reason" MaxLength="120" Padding="8" BorderBrush="#98AFDC"/>
+      </StackPanel>
+      <TextBlock x:Name="Status" Margin="0,0,0,14" FontSize="13" LineHeight="21" Foreground="#53637F"/>
+      <Button x:Name="Primary" IsDefault="True" FontWeight="SemiBold"/>
+      <Button x:Name="Secondary" Foreground="#2156EE" Background="White" Margin="0,6,0,0" FontSize="13"/>
+      <Button x:Name="Source" Content="ScriptLatch 项目源码 · AGPL-3.0" HorizontalAlignment="Center"
+              Foreground="#53637F" Background="White" Padding="8,6" FontSize="12"/>
+    </StackPanel>
+  </ScrollViewer>
+</Window>

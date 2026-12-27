@@ -1,0 +1,30 @@
+{
+  "name": "scriptlatch",
+  "version": "0.1.0-beta.1",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "engines": {
+    "node": ">=24.14.0"
+  },
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "build:web": "node tools/build.mjs --web",
+    "start": "node dist/local.mjs",
+    "test": "node --test --test-concurrency=1 tests/*.test.mjs",
+    "test:ui": "node tests/ui.mjs",
+    "test:zip64": "node tests/zip64.mjs",
+    "package": "node tools/package.mjs",
+    "cloud": "node tools/cloud.mjs"
+  },
+  "dependencies": {
+    "@zip.js/zip.js": "2.29.0",
+    "jose": "6.3.1",
+    "lucide": "1.96.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "playwright-core": "1.66.1",
+    "wrangler": "4.177.0"
+  }
+}

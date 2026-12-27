@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <title>ScriptLatch · 脚本授权管理台</title>
+  <link rel="icon" type="image/svg+xml" href="/mark.svg">
+  <link href="/style.css" rel="stylesheet">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <section id="login" class="center">
+    <form id="sign-in" class="card sign-in">
+      <div class="brand"><img src="/mark.svg" alt="">ScriptLatch</div>
+      <h1>打开授权管理台</h1>
+      <p id="signin-tip">请输入自托管服务的管理员令牌</p>
+      <label>管理员令牌
+        <input type="password" id="token" required autocomplete="off" placeholder="ADMIN_TOKEN" spellcheck="false">
+      </label>
+      <button class="btn primary wide">登录</button>
+      <div class="error" id="sign-error" role="alert"></div>
+      <small>管理员令牌和发给客户的授权码用途不同，请单独保管。</small>
+      <a class="source" href="https://github.com/lia23nsc/ScriptLatch" target="_blank" rel="noopener">ScriptLatch 项目源码 · AGPL-3.0</a>
+    </form>
+  </section>
+  <div id="app" hidden>
+    <header>
+      <div class="frame top">
+        <a class="brand" href="#pack"><img src="/mark.svg" alt="">ScriptLatch</a>
+        <nav aria-label="主要功能">
+          <a href="#pack"><i data-lucide="package"></i>打包工作台</a>
+          <a href="#codes"><i data-lucide="key-round"></i>授权码</a>
+          <a href="#review"><i data-lucide="clipboard-check"></i>重装审批<b id="count" hidden></b></a>
+          <a href="#history"><i data-lucide="history"></i>操作记录</a>
+        </nav>
+        <div class="actions">
+          <button class="service" id="server" title="服务信息"></button>
+          <button class="icon" id="help" aria-label="使用帮助" title="使用帮助"><i data-lucide="circle-help"></i></button>
+          <button class="icon" id="logout" aria-label="退出登录" title="退出登录"><i data-lucide="log-out"></i></button>
+        </div>
+      </div>
+    </header>
+    <main class="frame">
+      <div class="row intro">
+        <div><h1 id="title">打包工作台</h1><p id="subtitle"></p></div>
+        <div class="actions">
+          <button id="refresh" class="btn" aria-label="刷新数据" title="刷新数据"><i data-lucide="refresh-cw"></i></button>
+          <button class="btn primary" id="issue"><i data-lucide="plus"></i>生成授权码</button>
+        </div>
+      </div>
+      <div id="warning" role="alert" hidden></div>
+      <section id="pack" hidden>
+        <div class="workspace">
+          <section class="card sources">
+            <div class="row">
+              <h2><i data-lucide="files"></i>项目文件</h2>
+              <button class="text" id="sample"><i data-lucide="flask-conical"></i>载入示例</button>
+              <button class="text" id="clear" hidden><i data-lucide="rotate-ccw"></i>重新选择</button>
+            </div>
+            <div id="drop">
+              <div id="empty">
+                <div class="art" aria-hidden="true">
+                  <svg viewBox="0 0 266 148" fill="none">
+                    <defs>
+                      <linearGradient id="back" x2=".9" y2="1"><stop stop-color="#80b1ff"/><stop offset="1" stop-color="#2b5af5"/></linearGradient>
+                      <linearGradient id="front" x1=".4" x2=".75" y2="1"><stop stop-color="#639aff"/><stop offset="1" stop-color="#164ae7"/></linearGradient>
+                      <linearGradient id="file" x1=".5" x2=".5" y2="1"><stop stop-color="white"/><stop offset="1" stop-color="#e3eeff"/></linearGradient>
+                    </defs>
+                    <ellipse cx="132" cy="125" rx="79" ry="10" fill="#dae6ff" opacity=".55"/>
+                    <path d="M75 114C-5 96 58 50 147 51s136 51 43 67" stroke="#b1ccff" stroke-dasharray="4 5"/>
+                    <path d="M73 46q0-8 9-8h31l12 12h58q9 0 9 10v55q0 9-8 9H86q-8 0-9-9z" fill="url(#back)"/>
+                    <rect x="87" y="33" width="78" height="72" rx="7" fill="#c6ddff" transform="rotate(-9 87 33)"/>
+                    <g transform="rotate(8 145 65)">
+                      <rect x="107" y="12" width="73" height="91" rx="8" fill="url(#file)" stroke="#c7dafe" stroke-width="1.4"/>
+                      <path d="M132 36l-9 8 9 8m23-16 9 8-9 8m-9-21-6 26" stroke="#396cef" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+                      <path d="M120 68h46m-46 8h28" stroke="#bdd7ff" stroke-width="3" stroke-linecap="round"/>
+                    </g>
+                    <path d="M76 67q-8 .8-7 10l8 40q1 7 10 7h96q8 0 10-8l9-41q2-9-8-9z" fill="url(#front)" stroke="#558aff"/>
+                    <path d="M73 69h125" stroke="#91b9ff" stroke-width="2" opacity=".8"/>
+                    <g transform="translate(121,80) scale(1.12)" stroke="white" stroke-width="2.1"><rect x="3" y="10" width="18" height="12" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3"/><circle cx="12" cy="16" r=".85"/></g>
+                    <path d="M43 32v10m-5-5h10m173 41v8m-4-4h8" stroke="#90b5fb" stroke-width="2" stroke-linecap="round"/>
+                    <circle cx="215" cy="42" r="3.4" fill="#98bbff"/><circle cx="41" cy="99" r="2.4" fill="#6798ff"/>
+                  </svg>
+                </div>
+                <h3>拖入脚本或文件夹</h3>
+                <p>支持 Python、PowerShell 和批处理脚本</p>
+                <div class="actions choose">
+                  <button class="btn primary" id="files"><i data-lucide="file-code-2"></i>选择文件</button>
+                  <button class="btn" id="folder"><i data-lucide="folder-open"></i>选择文件夹</button>
+                </div>
+              </div>
+              <div hidden id="selection">
+                <div class="row"><strong id="folder-name"></strong><small id="summary"></small></div>
+                <input id="file-query" type="search" placeholder="查找文件" aria-label="查找文件">
+                <div id="file-list"></div>
+                <div class="row pager" id="files-pager"></div>
+              </div>
+            </div>
+            <input id="source" type="file" multiple hidden>
+            <input id="tree" type="file" multiple webkitdirectory hidden>
+            <div class="hint"><i data-lucide="shield-check"></i><div><strong>文件在本地加密</strong><p id="folder-tip"></p></div></div>
+          </section>
+          <section class="card settings">
+            <h2><i data-lucide="settings-2"></i>打包设置</h2>
+            <div class="field">
+              <div class="row"><label for="name" id="product-label">产品名称</label><button class="text" id="existing">选择已有产品</button></div>
+              <input id="name" maxlength="48" placeholder="例如 设计工具一键安装" autocomplete="off">
+              <select id="product" hidden aria-label="已有产品"></select>
+            </div>
+            <label class="field" for="entry">入口脚本
+              <select id="entry" disabled><option value="">请先选择脚本</option></select>
+            </label>
+            <fieldset class="field">
+              <legend>授权模式</legend>
+              <div class="modes" id="modes">
+                <label><input name="mode" type="radio" value="once" checked><i data-lucide="package-check"></i>一次安装</label>
+                <label><input name="mode" type="radio" value="offline"><i data-lucide="monitor"></i>永久离线</label>
+              </div>
+              <p id="mode-tip"></p>
+            </fieldset>
+            <div class="spacer"></div>
+            <div class="row output"><span id="filename">等待选择文件</span><span id="size"></span></div>
+            <button class="btn primary wide" id="build" disabled><i data-lucide="download"></i>打包并下载 EXE</button>
+            <p class="error" role="alert" id="pack-error"></p>
+          </section>
+        </div>
+        <div class="note" id="local-tip"><i data-lucide="monitor"></i><span>本机版生成的包只能在这台电脑激活。发给客户前，请在云端管理台重新打包。</span><button id="deploy" class="text">部署指引<i data-lucide="arrow-up-right"></i></button></div>
+      </section>
+      <section id="codes" hidden>
+        <div id="stats"></div>
+        <div class="card list">
+          <div class="row toolbar"><h2>授权明细</h2><form id="lookup" class="actions">
+            <input type="search" id="filter" maxlength="60" placeholder="产品、备注或末四位" aria-label="查询授权">
+            <button class="btn" aria-label="搜索"><i data-lucide="search"></i></button>
+          </form></div>
+          <div id="licenses"></div><div class="row pager" id="pages"></div>
+        </div>
+      </section>
+      <section id="review" class="card list" hidden></section>
+      <section id="history" class="card list" hidden></section>
+    </main>
+    <footer class="frame row">
+      <span>ScriptLatch <b>0.1.0 beta 1</b></span>
+      <div class="actions">
+        <a href="/LICENSE.txt" target="_blank" rel="noopener">AGPL-3.0</a>
+        <a href="/THIRD_PARTY.txt" target="_blank" rel="noopener">第三方许可</a>
+        <a href="https://github.com/lia23nsc/ScriptLatch" target="_blank" rel="noopener">项目源码 <i data-lucide="arrow-up-right"></i></a>
+      </div>
+    </footer>
+  </div>
+  <dialog id="modal" aria-labelledby="modal-title">
+    <div class="row"><h2 id="modal-title"></h2><button class="icon" id="close" aria-label="关闭"><i data-lucide="x"></i></button></div>
+    <div id="body"></div>
+    <p role="alert" class="error" id="modal-error"></p>
+  </dialog>
+  <div id="toast" hidden role="status"></div>
+</body>
+</html>

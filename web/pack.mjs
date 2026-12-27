@@ -1,0 +1,72 @@
+import {CompactEncrypt, base64url} from 'jose'
+import {BlobReader,Uint8ArrayWriter,ZipWriter,BlobWriter} from '@zip.js/zip.js/lib/zip-core.js'
+
+export const isEntry = path => /\.(py|ps1|bat|cmd)$/i.test(path)
+export const isScript = path => isEntry(path) || /\.(pyw|psm1|psd1)$/i.test(path)
+export const maxBytes = 16 * 1024 * 1024
+export function safePath(path) {
+  return path.length <= 180 && !/[\0-\x1f<>:"\\|?*\u202a-\u202e\u2066-\u2069]/.test(path) &&
+    path.split('/').every(p => p && !/[. ]$/.test(p) && !/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(p) &&
+      !['__proto__','constructor','prototype'].includes(p))
+}
+
+export function validate(files,entry) {
+  const selected=files.filter(f=>f.protect)
+  if (!isEntry(entry) || !selected.some(f=>f.path===entry)) throw Error('请选择要保护的入口脚本')
+  if (files.length>10000 || selected.length>512) throw Error('最多 10000 个文件，其中可保护 512 个')
+  if (selected.reduce((n,f)=>n+f.file.size,0)>maxBytes) throw Error('保护内容合计不能超过 16 MB，安装资源请保留在外部')
+  const paths=new Set()
+  for (const {path} of files) {
+    if (!safePath(path)) throw Error('Windows 不支持此路径或路径过长：'+path)
+    const folded=path.toLowerCase()
+    if (paths.has(folded)) throw Error('文件重名：'+path)
+    paths.add(folded)
+  }
+}
+
+// No File object or archive leaves the browser. Only the chosen product ID goes to the API.
+export async function pack({files,entry,server,launcher,register}) {
+  validate(files,entry)
+  if (launcher[0]!==77 || launcher[1]!==90) throw Error('启动器模板损坏，请重新构建')
+  const archive=new ZipWriter(new Uint8ArrayWriter(),{useWebWorkers:false})
+  const assets=[]
+  for (const {path,file,protect} of files) {
+    if (protect) await archive.add(path,new BlobReader(file))
+    else assets.push({path,size:file.size})
+  }
+  const zip=await archive.close()
+  const {product,build,key,publicKey}=await register()
+  const sl={v:1,product:product.id,name:product.name,mode:product.mode,build,server,publicKey,entry,assets}
+  const encoder=new TextEncoder()
+  if (encoder.encode(JSON.stringify(sl)).length>1100000) throw Error('外部清单过长，请改用仅选择脚本方式')
+  const jwe=await new CompactEncrypt(zip).setProtectedHeader({alg:'dir',enc:'A256GCM',sl})
+    .encrypt(base64url.decode(key))
+  const bytes=encoder.encode(jwe)
+  const digest=await crypto.subtle.digest('SHA-256',bytes)
+  const size=new DataView(new ArrayBuffer(4))
+  size.setUint32(0,bytes.byteLength,true)
+  return new Blob([launcher,bytes,digest,size,'SLPKG1\r\n'],{type:'application/octet-stream'})
+}
+
+export async function delivery({filename,output,files,writable,progress,signal}) {
+  const entries=[{file:output,path:filename},...files.filter(f=>!f.protect)]
+  const total=entries.reduce((sum,f)=>sum+f.file.size,0)
+  if (!writable && total>128*1024**2) throw Error('大包需要使用支持本地文件写入的桌面版 Edge 或 Chrome')
+  const zip=new ZipWriter(writable || new BlobWriter('application/zip'),{
+    useWebWorkers:false,level:0,zip64:total>=0xff000000,signal
+  })
+  let offset=0
+  try {
+    for (const {path,file} of entries) {
+      signal?.throwIfAborted()
+      await zip.add(path,new BlobReader(file),{
+        onprogress:n=>{progress?.((offset+n)/total)}
+      })
+      offset+=file.size
+    }
+    return await zip.close()
+  } catch (err) {
+    if (writable) await writable.abort().catch(()=>{})
+    throw err
+  }
+}

@@ -10,6 +10,7 @@
 *.key
 *.pfx
 *.p12
+secrets.json
 
 # Private package inputs, authorization data and generated bundles
 /private/
@@ -25,3 +26,14 @@
 *.iso
 *.7z
 *.zip
+node_modules/
+.playwright-cli/
+*.nupkg
+*.pdb
+*.dll
+*.db-shm
+*.db-wal
+*.db-journal
+/wrangler.jsonc
+/dist/
+/test-results/
