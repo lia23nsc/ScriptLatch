@@ -1,4 +1,5 @@
 import {authorized,b64,codeFor,contentKey,deviceProof,digest,permit,publicKey} from './crypto.mjs'
+import {activationOrigin} from './activation.mjs'
 
 class Problem extends Error {
   constructor(status, message) { super(message); this.status = status }
@@ -61,9 +62,10 @@ async function admin(env, action, input) {
     const product=input.product ? await sql(env,'SELECT id,name,mode FROM products WHERE id=?',clean(input.product,36)).first() : null
     if (input.product || action==='build') requireThat(product,'未找到产品',404)
     if (action==='build') {
+      const origin=activationOrigin(env.ACTIVATION_ORIGIN)
       const build=id()
       await sql(env,'INSERT INTO builds(id,product,created) VALUES(?,?,?)',build,product.id,now).run()
-      return {build,product,publicKey:publicKey(env),key:b64(await contentKey(env.KEY_SECRET,build))}
+      return {build,product,activationOrigin:origin,publicKey:publicKey(env),key:b64(await contentKey(env.KEY_SECRET,build))}
     }
     const mode=product?.mode ?? input.mode
     requireThat(['once','offline'].includes(mode),'选择授权模式')

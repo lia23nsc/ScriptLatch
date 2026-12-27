@@ -1,11 +1,13 @@
 import {test,before,after} from 'node:test'
 import assert from 'node:assert/strict'
-import {compactVerify,importJWK} from 'jose'
+import {compactVerify,decodeProtectedHeader,importJWK} from 'jose'
 import {join} from 'node:path'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {start,connect,run,workspace} from './support.mjs'
 import {pack} from '../web/pack.mjs'
 import {b64,un64} from '../server/crypto.mjs'
+import {activationOrigin} from '../server/activation.mjs'
+import {newSecrets} from '../server/keys.mjs'
 
 let service,a,b,install,other,offline
 const uuid=()=>crypto.randomUUID()
@@ -24,6 +26,34 @@ before(async ()=>{
   offline=await product(tag+' 永久工具','offline')
 })
 after(async ()=>service?.stop?.())
+
+test('gateway must be a bare HTTPS origin',()=>{
+  assert.equal(activationOrigin(undefined),undefined)
+  assert.equal(activationOrigin('https://gateway.example/'),'https://gateway.example')
+  for(const value of ['',null,'http://gateway.example','https://a@b.example','https://b.example/api',
+    'https://b.example?x','https://b.example#x','//gateway.example','https://b.example/../']) {
+    assert.throws(()=>activationOrigin(value),/ACTIVATION_ORIGIN/)
+  }
+})
+if(!process.env.SL_TEST_ORIGIN) test('only server configuration selects the activation origin in new packages',async t=>{
+  const data=workspace('gateway')
+  const gateway='https://gateway.example'
+  writeFileSync(join(data,'secrets.json'),JSON.stringify({...await newSecrets(),ACTIVATION_ORIGIN:gateway+'/'}))
+  const remote=await start({data})
+  t.after(()=>remote.stop())
+  for (const [backend,expected] of [[remote,gateway],[service,service.origin]]) {
+    for(const mode of ['once','offline']) {
+      const product=await backend.admin('product',{name:uuid(),mode})
+      const launcher=readFileSync('dist/public/launcher.bin')
+      const entry='test.cmd'
+      const output=await pack({server:backend.origin,launcher,entry,files:[{path:entry,protect:true,file:new Blob(['exit /b 0'])}],
+        register:()=>backend.admin('build',{product:product.id,activationOrigin:'https://ignored.example'})})
+      const {sl}=decodeProtectedHeader(await output.slice(launcher.length,-44).text())
+      assert.equal(sl.server,expected)
+      assert.equal(sl.mode,mode)
+    }
+  }
+})
 
 if (!process.env.SL_TEST_ORIGIN) test('local management handoff is single-use',async ()=>{
   const open=()=>service.send('open',{ticket:service.url.hash.slice(6)},{origin:service.origin})

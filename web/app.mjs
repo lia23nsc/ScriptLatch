@@ -306,11 +306,17 @@ $('build').onclick=async ()=>{
       setExisting(true)
     }
     issueFor=$('product').value
+    let activation=location.origin
     const output=await pack({files,entry:$('entry').value,server:location.origin,launcher,
-      register:()=>admin('build',{product:issueFor})})
+      register:async ()=>{
+        const registration=await admin('build',{product:issueFor})
+        activation=registration.activationOrigin??location.origin
+        return registration
+      }})
     download(output,filename)
     const rest=files.filter(f=>!f.protect)
     modal('EXE 已生成','<h3>'+escape(filename)+' · '+size(output.size)+'</h3><p>已请求浏览器下载，请在下载列表中确认。</p>'+
+      '<p>客户激活地址 <span class="mono">'+escape(activation)+'</span></p>'+
       (rest.length?'<p>保留 '+rest.length+' 个外置文件的相对路径，与 EXE 一起交付。不要附上已保护的原始脚本。</p>':'<p>交付时只需提供生成的 EXE，并单独发送授权码。目标电脑需有对应解释器。</p>')+
       (local?'<div class="note">仅限本机激活。异地使用前请部署服务并在云端重新打包。</div>':'')+
       (rest.length?'<details id="external"><summary>查看明文交付清单 · '+rest.length+' 项</summary><div id="external-list"></div></details>'+

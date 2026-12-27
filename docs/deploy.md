@@ -40,6 +40,28 @@ npm run cloud -- init my-scriptlatch
 | `KEY_SECRET` | 按编号生成各包密钥、授权码和查询摘要。丢失后无法恢复原有授权 |
 | `SIGNING_JWK` | 签发许可。随意更换会导致旧包无法验证新签发的许可 |
 
+### 把客户激活流量放到 Netlify
+
+管理台继续使用 Cloudflare Worker。客户 EXE 的三个客户端请求可以通过一个公开的 Netlify Edge Function 转发到同一个 Worker，这样管理接口和管理员令牌不会出现在客户入口中。
+
+在正式 Worker 的 `wrangler.json` 中加入公开配置：
+
+```json
+"vars": {
+  "ACTIVATION_ORIGIN": "https://你的-netlify-站点.netlify.app"
+}
+```
+
+它只影响以后从该管理台生成的包。管理台的 `admin` 接口仍在 Cloudflare 地址上，客户激活入口只处理 `claim`、`finish` 和 `reinstall`。Netlify 网关不保存数据库、授权码或签名密钥。
+
+Netlify 网关的模板在 `gateway/`，可用以下命令生成独立部署目录：
+
+```powershell
+node tools/gateway.mjs https://你的-worker.workers.dev
+```
+
+部署到 Netlify 后，先用匿名请求确认首页为 200、空的 `claim` 请求返回预期的 403，再从 Cloudflare 管理台重新生成 EXE。已经发出的包会继续使用包头中的旧地址，需要重新打包才能切换。
+
 `private` 已加入 Git 忽略规则。不要把其中的文件放入静态资源、截屏、公开仓库、聊天或客户包中。管理员令牌不是客户授权码。
 
 ## 仅在决定公开服务后执行

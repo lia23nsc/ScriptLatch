@@ -35,8 +35,8 @@ export async function pack({files,entry,server,launcher,register}) {
     else assets.push({path,size:file.size})
   }
   const zip=await archive.close()
-  const {product,build,key,publicKey}=await register()
-  const sl={v:1,product:product.id,name:product.name,mode:product.mode,build,server,publicKey,entry,assets}
+  const {product,build,key,publicKey,activationOrigin}=await register()
+  const sl={v:1,product:product.id,name:product.name,mode:product.mode,build,server:activationOrigin??server,publicKey,entry,assets}
   const encoder=new TextEncoder()
   if (encoder.encode(JSON.stringify(sl)).length>1100000) throw Error('外部清单过长，请改用仅选择脚本方式')
   const jwe=await new CompactEncrypt(zip).setProtectedHeader({alg:'dir',enc:'A256GCM',sl})

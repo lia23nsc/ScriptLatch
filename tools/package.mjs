@@ -32,11 +32,12 @@ const bin=['ScriptLatch.exe','local.mjs','schema.sql','使用说明.txt','runtim
 const source=['.gitignore','README.md','LICENSE','THIRD_PARTY.md','package.json','package-lock.json']
 for (const [directory,files] of Object.entries({
   docs:'activation.md deploy.md quickstart.txt preview.png',
-  server:'api.mjs crypto.mjs keys.mjs local.mjs schema.sql worker.mjs',
+  gateway:'activation.js check.js index.html netlify.toml site.css',
+  server:'activation.mjs api.mjs crypto.mjs keys.mjs local.mjs schema.sql worker.mjs',
   windows:'Device.cs Manager.cs Package.cs Runner.cs Scripts.cs Session.cs Shell.cs Shell.xaml',
   web:'app.mjs index.html mark.svg pack.mjs style.css',
-  tools:'build.mjs cloud.mjs windows.ps1 package.mjs',
-  tests:'Dialogs.cs delivery.test.mjs service.test.mjs support.mjs ui.mjs windows.test.mjs zip64.mjs'
+  tools:'build.mjs cloud.mjs gateway.mjs windows.ps1 package.mjs',
+  tests:'Dialogs.cs delivery.test.mjs gateway.test.mjs service.test.mjs support.mjs ui.mjs windows.test.mjs zip64.mjs'
 })) {
   for (const file of files.split(' ')) source.push(directory+'/'+file)
 }

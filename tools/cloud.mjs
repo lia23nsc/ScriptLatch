@@ -5,6 +5,7 @@ import {copyFileSync,existsSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,w
 import {join,resolve} from 'node:path'
 import assert from 'node:assert/strict'
 import {newSecrets} from '../server/keys.mjs'
+import {activationOrigin} from '../server/activation.mjs'
 
 process.env.WRANGLER_SEND_METRICS='false'
 const [action='check',name='scriptlatch']=process.argv.slice(2)
@@ -23,9 +24,11 @@ const staticFiles=['index.html','app.js','style.css','mark.svg','launcher.bin','
 const run=(...args)=>execFileSync(process.execPath,[resolve('node_modules/wrangler/bin/wrangler.js'),
   ...args,'--config',config],{stdio:'inherit'})
 function configure(databaseId) {
+  const origin=activationOrigin(existsSync(config)?JSON.parse(readFileSync(config,'utf8')).vars?.ACTIVATION_ORIGIN:undefined)
   const settings={name,main:'worker.mjs',compatibility_date:'2026-09-01',workers_dev:true,preview_urls:false,
     assets:{directory:'./public',binding:'ASSETS',run_worker_first:true},
     d1_databases:databaseId?[{binding:'DB',database_name:database,database_id:databaseId}]:[]}
+  if (origin) settings.vars={ACTIVATION_ORIGIN:origin}
   writeFileSync(config,JSON.stringify(settings,null,2))
 }
 if (action==='init' || local) {

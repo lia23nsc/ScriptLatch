@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN" data-worker="unknown">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>ScriptLatch · 授权网络自检</title>
+  <link rel="icon" type="image/svg+xml" href="/mark.svg">
+  <link rel="stylesheet" href="/site.css">
+  <script defer src="/check.js"></script>
+</head>
+<body>
+  <main>
+    <header><img width="32" height="32" alt="" src="/mark.svg"><strong>ScriptLatch</strong><span>客户激活</span></header>
+    <h1>授权网络自检</h1>
+    <p>用当前网络检查安装程序能否连接授权服务。<br>无需激活码，不会消耗安装次数。</p>
+    <dl>
+      <div><dt>网页入口</dt><dd class="pass">可访问</dd></div>
+      <div><dt>授权服务器</dt><dd id="service">待检查</dd></div>
+      <div><dt>激活接口</dt><dd id="result" aria-live="polite">待检查</dd></div>
+    </dl>
+    <button type="button" id="test" disabled>检查激活接口</button>
+    <p id="note" role="status">此页仅检查网络。实际安装结果以 Windows 客户端为准。</p>
+    <footer><a href="https://github.com/lia23nsc/ScriptLatch">GitHub 源码</a><a href="/edge-source.txt">网关源码</a><a href="/LICENSE.txt">AGPL-3.0</a></footer>
+  </main>
+</body>
+</html>
