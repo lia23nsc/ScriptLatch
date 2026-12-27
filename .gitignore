@@ -1,0 +1,27 @@
+# Self-hosted configuration and signing material
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+.wrangler/
+*.pem
+*.key
+*.pfx
+*.p12
+
+# Private package inputs, authorization data and generated bundles
+/private/
+/payloads/
+/artifacts/
+*.lic
+*.sqlite
+*.sqlite3
+*.db
+*.log
+*.exe
+*.msi
+*.iso
+*.7z
+*.zip
