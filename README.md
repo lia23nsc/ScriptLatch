@@ -8,6 +8,8 @@
 
 Windows x64 · v0.1.0-beta.4 预发布版 · 未做 Windows 代码签名 · [AGPL-3.0-only](LICENSE)
 
+第一次用？[看 35 秒演示并分享试用反馈](https://github.com/lia23nsc/ScriptLatch/issues/1)，或直接[用内置示例在本机试两次](#在本机验证一次安装)，无需云账户。
+
 **beta.4 新增可选的 Netlify 客户网关。** 可以直接检查三个客户接口，无需消耗授权码。自检通过后仍要在目标网络用测试码验证。已有服务请先备份，旧 EXE 仍使用生成时的地址。[部署与升级说明](docs/deploy.md)
 
 - **脚本作者**任选一个管理端包。安装 MSI，或完整解压 ZIP 后运行 `ScriptLatch Community.exe`。需要 .NET Framework 4.8 和 [Edge WebView2 运行时](https://developer.microsoft.com/zh-cn/microsoft-edge/webview2/)。管理端已包含 Node.js 和 Wrangler。
