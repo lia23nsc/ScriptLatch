@@ -1,72 +1,69 @@
 # ScriptLatch Community
 
-把自己写的 Python、PowerShell、BAT 或 CMD 脚本打成一个带授权的 Windows EXE。大体积的安装资源保持原目录结构，脚本更新时可以只换 EXE。
+把 Python、PowerShell、BAT 或 CMD 脚本打包成带授权的 Windows EXE。可选择**一次成功安装**，或**首次激活后在原机离线运行**。
 
-**Windows x64 · 公开版源码**　首次打开即可本机测试。要给客户发包，在桌面端连接自己的 ScriptLatch 服务，或用自己的 Cloudflare 账户一键部署。项目不提供共用授权服务器。
+例如，你写了一套一键配置脚本，配套的原厂安装包有 15 GB。只需把脚本和必要配置封装进 EXE，安装包留在外面。只改脚本时，大文件无需重传。新 EXE 有独立编号，已激活的旧授权不会自动转移。
 
-[桌面端入门](docs/desktop.txt) · [从源码构建](#从源码构建) · [授权规则与运行限制](docs/activation.md) · [异地交付与部署](docs/deploy.md) · [第三方许可](THIRD_PARTY.md)
+**[下载 MSI 安装包](https://github.com/lia23nsc/ScriptLatch/releases/download/v0.1.0-beta.2/ScriptLatch-Community-0.1.0-beta.2-win-x64.msi)** · **[下载 ZIP 便携包](https://github.com/lia23nsc/ScriptLatch/releases/download/v0.1.0-beta.2/ScriptLatch-Community-0.1.0-beta.2-win-x64.zip)** · [SHA-256 校验清单](https://github.com/lia23nsc/ScriptLatch/releases/download/v0.1.0-beta.2/SHA256SUMS.txt) · [发布说明](https://github.com/lia23nsc/ScriptLatch/releases/tag/v0.1.0-beta.2)
 
-![ScriptLatch 管理台的打包工作台](docs/preview.png)
+Windows x64 · v0.1.0-beta.2 预发布版 · 未做 Windows 代码签名 · [AGPL-3.0-only](LICENSE)
 
-## Windows 桌面管理台
+- **脚本作者**任选一个管理端包。安装 MSI，或完整解压 ZIP 后运行 `ScriptLatch Community.exe`。需要 .NET Framework 4.8 和 [Edge WebView2 运行时](https://developer.microsoft.com/zh-cn/microsoft-edge/webview2/)。管理端已包含 Node.js 和 Wrangler。
+- **收到授权包的客户**无需下载管理端。确认来源与激活地址后，运行作者发来的 EXE 并输入授权码。电脑需要 Windows x64、.NET Framework 4.8，以及脚本所需的解释器和依赖。
 
-桌面端需要 Windows x64、.NET Framework 4.8 和 [Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。[从源码构建](#从源码构建)后，可直接双击 `dist\ScriptLatch Community.exe`。使用桌面包时，安装 MSI 或完整解压 ZIP 后运行同名程序。已打包版本带有 Node.js 和 [Wrangler](https://github.com/cloudflare/workers-sdk)，无需另外安装。
+## 在本机验证一次安装
 
-| 你想做什么 | 在桌面窗口中操作 |
-| --- | --- |
-| 试用 | 保持「本机测试」，载入示例、打包、发码并在本机运行 |
-| 连接现有授权服务 | 打开「服务器设置 → 连接已有服务」，填入可信的 ScriptLatch HTTPS 管理台根地址，如 `https://licenses.example.com`。可留空令牌，稍后手动登录 |
-| 新建授权服务 | 打开「服务器设置 → 免费部署」，在浏览器授权自己的 Cloudflare 账户，核对账户后点「一键部署」。成功后会填入该 Worker 的地址并尝试登录 |
-| 切换环境 | 用右上角「本机测试」和「我的服务器」切换。两个环境分别管理产品、授权和密钥，旧包继续指向原服务 |
+无需云账户。第一次打开管理端时，保持「本机测试」，测试期间不要关闭管理端。
 
-默认不记住管理员令牌。勾选记住登录并验证成功后，桌面端用 Windows DPAPI 按当前用户和管理台地址加密保存。共用账户时请勿开启。可在「服务器设置」中忘记登录或移除地址。**部署向导另存一份含明文密钥的配置**，请私下备份。忘记登录或卸载都不会删除部署配置。
+1. 在「打包工作台」点击「载入示例」，保留「一次安装」，点击「打包并下载 EXE」。
+2. 点击「生成该产品授权码」，确认后复制授权码。打开刚下载的 EXE，输入授权码并运行。
+3. 回到「授权码」页刷新，确认状态为「已使用」。再次打开同一份 EXE，旧码无法再次安装。可以点击「申请重装」，在管理端「重装审批」中核实并换发新码。
 
-Cloudflare Free 有请求量、CPU、D1 读写和存储限制。部署会公开服务地址，管理操作仍需管理员令牌。先阅读[授权步骤、免费额度和备份说明](docs/deploy.md)，再用目标网络验证激活。
+想看到执行记录？用 [check-install.cmd](examples/installation/check-install.cmd) 作为入口打包。每次成功执行，EXE 旁的 `ScriptLatch-test-result.txt` 会多一行。用已消费的旧码重试，行数应保持不变。
 
-## 先在自己的电脑跑一次
+下图是一个更完整的打包示例。勾选的批处理和配置会封装进 EXE，15 GB 的测试文件和另一份资源留在外部。
 
-1. 打开 `ScriptLatch Community.exe`，确认顶部为「仅限本机」。如果使用[浏览器版](docs/quickstart.txt)，请运行 `ScriptLatch.exe`。
-2. 点击「载入示例」，保留「一次安装」，点击「打包并下载 EXE」。首次演示会生成一个只输出提示并返回 0 的 CMD。
-3. 点击「生成该产品授权码」，确认后复制授权码。保持本机服务窗口开启，双击下载的示例 EXE，输入授权码并运行。
-4. 在「授权码」页刷新，查看「已使用」。再次运行同一个 EXE，旧码不能重装。可以在启动器申请重装，再到「重装审批」核实并换码。
+![打包工作台中已勾选开始安装.bat 和 config.json，两个原厂资源保持外置](docs/preview.png)
 
-本机版只监听 `127.0.0.1:47832`。还可以打包 [check-install.cmd](examples/installation/check-install.cmd)，首次成功会在 EXE 旁的 `ScriptLatch-test-result.txt` 追加一行。重复使用原码不会再追加。
+## 选择授权方式
 
-**给异地客户发包前，先在自己的 HTTPS 管理台重新打包、发码。** 默认由同一服务处理客户激活。另行配置 `ACTIVATION_ORIGIN` 的服务器会把自选客户网关写入新包。请核对打包结果中的激活地址。
-
-## 怎么发给客户
-
-例如有两个自写脚本和一个 15 GB 的原厂安装包。选择文件夹，勾选脚本，指定 `setup.cmd` 为入口。保留厂商文件为明文，核实自己有权分发这些文件。
-
-```text
-项目目录                       客户完整解压后
-├── setup.cmd                 ├── 一键安装.exe
-├── install.ps1               └── media/
-└── media/                        └── vendor-setup.exe
-    └── vendor-setup.exe
-```
-
-- 没有外置资源时，直接传生成的 EXE。有外置资源时，先在结果窗口核对「明文交付清单」，再点「保存交付 ZIP」。也可以按清单手工组装目录。未勾选的文件全部明文交付。
-- 通过正常的文件传输渠道发送。**授权码单独发**，谁先有效领取就绑定谁。客户要完整解压到可写的本机 NTFS 路径，核实来源和服务地址后运行。请勿发送原始脚本、管理员令牌、服务目录或开发者便携包。
-- 大于 128 MiB 的交付 ZIP 需使用支持本地文件写入的桌面版 Edge 或 Chrome。归档流式写入，外置资源不再压缩，请预留足够磁盘空间。只下载 EXE 时，打包端仅记录外置资源的相对路径和字节数。
-- 自己的脚本与原厂资源在浏览器本地处理。服务端处理产品、打包编号、授权码、设备公钥证明、申请与安装结果。管理台所依赖的服务器和浏览器必须可信。
-
-| 用途 | 第一次 | 以后 |
+| 选择 | 适合的场景 | 授权生效后 |
 | --- | --- | --- |
-| 一次安装 | 联网绑定，启动入口，联网回传退出码 | 非零允许原机重试。0 消耗原码。最后断网只补报结果。重装要审批换码 |
-| 永久离线 | 联网激活这一份 EXE | 当前设备及 Windows 用户可反复离线运行。无法远程撤回已生效的离线许可 |
+| 一次安装 | 一键装机、环境初始化 | 联网领取，入口返回 `0` 并确认后消耗授权。重装要审批换码，已装好的第三方软件独立运行 |
+| 永久离线 | 需要反复使用的本地工具 | 首次联网激活后，同一台电脑、同一 Windows 用户可离线运行这一份 EXE。新包需重新授权，已有离线许可无法远程撤回 |
 
-每次打包有独立编号。产品专属码限定产品，通用码限定授权模式，首次领取后两者都绑定产品、设备和包。更新包不会自动继承旧包的离线许可。
+一次安装的入口需要等所有安装步骤结束再返回。返回非零并回传后，可由原 Windows 用户在原机用同一份 EXE 重试。已保存退出码但断网时，重新打开原 EXE，点击「仅补交结果」，脚本不会重复运行。若显示结果未知，请先核实安装状态。[查看完整规则](docs/activation.md)
 
-## 使用前了解限制
+## 交付给其他电脑
 
-- 保护文件总计最多 16 MiB、512 个，整个项目最多 10,000 个文件。入口为 `.py`、`.ps1`、`.bat` 或 `.cmd`。目标系统须有对应的解释器和依赖。程序不会安装 Python、修改系统执行策略或自动提权。
-- 默认每次运行会在私有工作目录中临时解出脚本，结束时尝试删除。多文件项目通过相对路径互调，持久输出写到环境变量 `SCRIPTLATCH_ROOT` 指向的目录。详见[脚本兼容说明](docs/activation.md#脚本兼容说明)。
-- 加密包可以复制。授权控制官方启动器的正常执行流程，**不能保证本机执行时源码绝对无法复制**。能控制客户机的人可能获取明文。不要把长期凭据放入脚本。外置资源可以直接使用，安装完成的第三方软件不受此工具控制。
+**本机测试生成的 EXE 只适合本机验证。** 发给客户前，先连接自己的授权服务，再在「我的服务器」下重新打包、发码。项目不提供共用服务器。
+
+- **已有服务**　打开「服务器设置 → 连接已有服务」，填入可信的 ScriptLatch HTTPS 管理台根地址，然后登录。
+- **第一次部署**　打开「服务器设置 → 免费部署」，在浏览器授权自己的 Cloudflare 账户。核对账户和套餐后点「一键部署」。向导会部署 Workers 和 D1，成功后回填服务地址。免费计划有额度限制，请先用测试码在客户所在网络完成一次激活和结果回传。
+
+在打包工作台选择文件夹，勾选要保护的文件并指定入口，再点击「打包并下载 EXE」。
+
+| 项目内容 | 客户收到的文件 |
+| --- | --- |
+| 只有勾选的脚本和配置 | 生成的 EXE |
+| 还要用到外置资源 | 核对「明文交付清单」，选择「保存交付 ZIP」。让客户完整解压到本机可写的 NTFS 目录，保持原目录结构 |
+
+**未勾选的文件会以明文进入交付 ZIP。** 请先准备一个干净的交付目录，移走源码备份、密钥、日志和客户资料。超过 128 MiB 的交付 ZIP 需要支持本地文件写入的环境。如果保存失败，可在桌面版 Edge 或 Chrome 中操作，也可按清单手动整理。
+
+检查打包结果中的「客户激活地址」。授权码请单独发送，首次有效领取会绑定产品、包和设备。请勿把管理端、原始脚本、管理员令牌或部署目录发给客户。
+
+## 保护范围和数据
+
+- 最多保护 512 个文件，合计 16 MiB，整个项目最多 10,000 个文件。入口支持 `.py`、`.ps1`、`.bat`、`.cmd`。程序不自动安装 Python 或提升权限。需要保留的日志可写入 `SCRIPTLATCH_ROOT` 指向的目录。
+- 脚本在打包端本地加密。服务管理产品、打包编号、授权记录、设备公钥摘要、重装申请和执行结果。EXE 中的产品名、入口文件名、外置路径和文件大小可见。
+- EXE 可以复制，授权控制启动器执行脚本的流程。运行时会临时解出明文，无法保证源码绝对防复制。请勿在脚本中保存长期凭据。外置安装包可独立使用。
+- 「记住登录」默认关闭。开启后，登录信息按 Windows 用户和管理台地址加密保存。**部署向导还会单独保存含明文密钥的配置**，忘记登录或卸载不会清除它。请加密备份部署目录和云端数据库。
+
+[桌面端入门](docs/desktop.txt) · [脚本兼容与授权规则](docs/activation.md) · [部署、额度和备份](docs/deploy.md)
 
 ## 从源码构建
 
-使用 Windows x64、.NET Framework 4.8、Windows PowerShell 5.1 和官方签名的 Node.js x64 24.14 或更新的 24.x 版本。首次构建要访问 npm、NuGet 和 GitHub。桌面包构建无需提供服务器地址、Cloudflare 账户或管理员令牌。在仓库根目录运行 PowerShell。
+使用 Windows x64、.NET Framework 4.8、Windows PowerShell 5.1 和官方签名的 Node.js x64 24.x（至少 24.14）。首次构建需要访问 npm、NuGet 和 GitHub，无需部署服务器或提供管理员令牌。在仓库根目录执行以下 PowerShell 命令。
 
 ```powershell
 npm ci --ignore-scripts
@@ -74,31 +71,26 @@ npm run build:desktop
 & ".\dist\ScriptLatch Community.exe"
 ```
 
-只需要浏览器版时，使用 `npm run build` 和 `.\dist\ScriptLatch.exe`。它会优先使用 `runtime\node.exe`，也可使用 `Program Files\nodejs\node.exe`。
-
-在桌面版构建完成后，执行下列命令可运行验证并生成 MSI、便携 ZIP 和各自的 SHA-256 文件。产物位于 `artifacts`。
-
-```powershell
-npm test
-npm run test:desktop
-npm run package:desktop
-```
+<details>
+<summary>测试、浏览器版和发行打包命令</summary>
 
 | 命令 | 用途 |
 | --- | --- |
-| `npm test` | SQLite 授权、并发、交付 ZIP、实际 Windows EXE、失败重试、断网补报、离线许可。需要 Python 3 和允许执行本地脚本的 PowerShell |
-| `npm run test:ui` | 使用已安装的 Chrome 做端到端流程、手机视口和 WPF 离屏布局验证。需要本地 NTFS。Edge 可先设置 `$env:SL_BROWSER='msedge'` |
-| `npm run test:zip64` | 可选。在 NTFS 上创建 15 GiB 稀疏测试文件，写 ZIP64 并通过 .NET 核对大文件后的条目 |
-| `npm run cloud -- check` | 本机运行 Wrangler 预构建、建表和接口测试，不创建公网资源 |
-| `npm run package` | 将已构建文件、签名的 Node.js 运行时、对应源码和许可打成开发者便携包，输出到 `artifacts` |
-| `npm run test:desktop -- --account` | 用独立目录、真实 WebView2 和离线模拟的云账号，检查服务器设置、登录隔离、显式选择账号、部署和地址回填 |
-| `npm run test:desktop` | 同时测试本机打包、EXE 下载、激活、重复用码拒绝、外置资源清单和 ZIP，不访问公网管理台 |
-| `npm run package:desktop` | 桌面版构建后运行，使用 WiX 生成当前用户 MSI，并生成便携 ZIP 和 SHA-256 文件。两种包均含源码压缩包 |
+| `npm test` | 授权并发、交付 ZIP、Windows EXE、失败重试、断网补报、离线许可。需要 Python 3 和允许执行本地脚本的 PowerShell |
+| `npm run test:desktop` | WebView2 登录隔离、模拟云部署、本机打包、激活、旧码拒绝和外置资源交付。仅测账户流程可加 `-- --account` |
+| `npm run test:ui` | 浏览器、移动视口和 WPF 界面流程。需要本机 NTFS 和 Chrome，使用 Edge 时先设置 `$env:SL_BROWSER='msedge'` |
+| `npm run test:zip64` | 可选，在 NTFS 上用 15 GiB 稀疏测试文件验证 ZIP64 |
+| `npm run cloud -- check` | 本地验证 Wrangler 构建、建表和接口，不创建公网资源 |
+| `npm run package:desktop` | 桌面构建后生成 MSI、便携 ZIP 及其 SHA-256，产物在 `artifacts`，两种包均附源码 |
 
-## 复用与许可
+只需要[浏览器版](docs/quickstart.txt)时，执行 `npm run build`，再运行 `.\dist\ScriptLatch.exe`。使用 `npm run package` 生成浏览器版便携包。
 
-授权逻辑参考并改编了 [Workers License Server](https://github.com/bmpenuelas/workers-license-server) 和 [Cloudflare Workers D1 License Server](https://github.com/zijinan/cloudflare-workers-d1-license-server)。协议使用 [jose](https://github.com/panva/jose) 与 [jose-jwt](https://github.com/dvsekhvalnov/jose-jwt)，浏览器归档使用 [zip.js](https://github.com/gildas-lormeau/zip.js)。出处、版本和许可保留在 [THIRD_PARTY.md](THIRD_PARTY.md)。
+</details>
 
-ScriptLatch 采用 [AGPL-3.0-only](LICENSE)。修改本程序并提供远程网络交互时，请在显著位置向与该版本交互的用户提供免费获取对应源码的途径。分发启动器时也请保留许可并按许可证提供对应源码，详见第 6、13 条。当前版本未做 Windows 代码签名。
+## 反馈与许可
 
-反馈请到 [Issues](https://github.com/lia23nsc/ScriptLatch/issues)，仅提供脱敏的目录结构、运行环境和退出码。不要上传客户文件、授权码、密钥或原厂安装资源。
+请在 [Issues](https://github.com/lia23nsc/ScriptLatch/issues) 提供版本号、Windows 版本、授权模式、脱敏的复现步骤、预期和实际结果。不要公开真实授权码、令牌、密钥、客户资料或原厂安装资源。
+
+授权流程参考了 [Workers License Server](https://github.com/bmpenuelas/workers-license-server) 和 [Cloudflare Workers D1 License Server](https://github.com/zijinan/cloudflare-workers-d1-license-server)。依赖、版本和许可见 [第三方声明](THIRD_PARTY.md)。
+
+ScriptLatch 采用 [AGPL-3.0-only](LICENSE)。分发启动器、修改程序或通过网络提供修改版服务前，请阅读许可证中关于保留声明和提供对应源码的要求，特别是第 6 条与第 13 条。
