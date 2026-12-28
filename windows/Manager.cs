@@ -6,7 +6,8 @@ using System.Text;
 using System.Windows;
 
 [assembly:AssemblyTitle("ScriptLatch Manager")]
-[assembly:AssemblyVersion("0.1.0.0")]
+[assembly:AssemblyVersion("0.1.0.2")]
+[assembly:AssemblyInformationalVersion("0.1.0-beta.2")]
 
 namespace ScriptLatch
 {
