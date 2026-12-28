@@ -4,11 +4,11 @@
 
 例如，你写了一套一键配置脚本，配套的原厂安装包有 15 GB。只需把脚本和必要配置封装进 EXE，安装包留在外面。只改脚本时，大文件无需重传。新 EXE 有独立编号，已激活的旧授权不会自动转移。
 
-**[下载 MSI 安装包](https://github.com/lia23nsc/ScriptLatch/releases/download/v0.1.0-beta.2/ScriptLatch-Community-0.1.0-beta.2-win-x64.msi)** · **[下载 ZIP 便携包](https://github.com/lia23nsc/ScriptLatch/releases/download/v0.1.0-beta.2/ScriptLatch-Community-0.1.0-beta.2-win-x64.zip)** · [SHA-256 校验清单](https://github.com/lia23nsc/ScriptLatch/releases/download/v0.1.0-beta.2/SHA256SUMS.txt) · [发布说明](https://github.com/lia23nsc/ScriptLatch/releases/tag/v0.1.0-beta.2)
+**[下载 MSI 安装包](https://github.com/lia23nsc/ScriptLatch/releases/download/v0.1.0-beta.3/ScriptLatch-Community-0.1.0-beta.3-win-x64.msi)** · **[下载 ZIP 便携包](https://github.com/lia23nsc/ScriptLatch/releases/download/v0.1.0-beta.3/ScriptLatch-Community-0.1.0-beta.3-win-x64.zip)** · [SHA-256 校验清单](https://github.com/lia23nsc/ScriptLatch/releases/download/v0.1.0-beta.3/SHA256SUMS.txt) · [发布说明](https://github.com/lia23nsc/ScriptLatch/releases/tag/v0.1.0-beta.3)
 
-Windows x64 · 上方下载为 v0.1.0-beta.2 · 未做 Windows 代码签名 · [AGPL-3.0-only](LICENSE)
+Windows x64 · v0.1.0-beta.3 预发布版 · 未做 Windows 代码签名 · [AGPL-3.0-only](LICENSE)
 
-**当前源码为 v0.1.0-beta.3 开发版。** 下文的三种文件状态和交付前检查适用于新版本。使用 beta.2 时，未勾选文件会明文外置，请先移走不需要交付的文件。已有自托管服务需要在备份后更新管理台，单独更新桌面端不会改变远程页面。
+**从 beta.2 升级**　打包前请核对「加密」「外置」「排除」三类文件。旧版未勾选的文件会明文外置。已有自托管服务请先备份，再更新远程管理台。仅更新桌面程序不会改变远程页面。
 
 - **脚本作者**任选一个管理端包。安装 MSI，或完整解压 ZIP 后运行 `ScriptLatch Community.exe`。需要 .NET Framework 4.8 和 [Edge WebView2 运行时](https://developer.microsoft.com/zh-cn/microsoft-edge/webview2/)。管理端已包含 Node.js 和 Wrangler。
 - **收到授权包的客户**无需下载管理端。确认来源与激活地址后，运行作者发来的 EXE 并输入授权码。电脑需要 Windows x64、.NET Framework 4.8，以及脚本所需的解释器和依赖。
