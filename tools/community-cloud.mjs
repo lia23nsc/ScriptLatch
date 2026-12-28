@@ -106,6 +106,7 @@ export async function deployAccount({base,dist,home,plans,id,run,stage}) {
   const project=workerProject(root,plan.name,dist)
   const output=join(home,'deploy.jsonl')
   stage('config')
+  if(existsSync(join(root,'gateway-pending.json'))) throw Error('recovery')
   mkdirSync(base,{recursive:true})
   if(!plan.existing) {
     mkdirSync(root)
@@ -114,7 +115,12 @@ export async function deployAccount({base,dist,home,plans,id,run,stage}) {
   await project.deploy((...args)=>run(args,{account:id,config:project.config,
     output:args[0]==='deploy'?output:undefined}),id,stage)
   stage('address')
-  const origin=deploymentOrigin(plan.name,readFileSync(output,'utf8'))
+  const report=readFileSync(output,'utf8')
+  const origin=deploymentOrigin(plan.name,report)
+  const deployed=report.trim().split(/\r?\n/).reverse().map(line=>JSON.parse(line))
+    .find(row=>row.type==='deploy' && row.worker_name===plan.name)
+  // Only manage versions published by this installation. Never guess a previous live version.
+  writeFileSync(join(root,'version.txt'),(deployed?.version_id??'')+'\n')
   writeFileSync(join(root,'origin.txt'),origin+'\n')
   return origin
 }

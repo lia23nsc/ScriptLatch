@@ -10,7 +10,7 @@ using System.Windows.Media.Animation;
 
 namespace ScriptLatch.Desktop
 {
-    internal sealed class ServerWindow
+    internal sealed partial class ServerWindow
     {
         internal readonly Window Window;
         internal string Origin {get; private set;}
@@ -45,6 +45,7 @@ namespace ScriptLatch.Desktop
             token=Find<PasswordBox>("Token");
             accounts=Find<ComboBox>("Accounts");
             primary=Action("Primary");
+            InitGateway();
             foreach(var name in new[]{"ConnectTab","DeployTab","Primary","Remove","Backup","Forget","Cancel"})
                 Desktop.Feedback(Action(name));
             address.Text=current??"";
@@ -71,12 +72,16 @@ namespace ScriptLatch.Desktop
                 catch(Exception) { Status("无法打开备份目录。",true); }
             };
             primary.Click+=(s,e)=>{
-                if(!deployTab) Connect();
+                if(gatewayTab) AdvanceGateway();
+                else if(!deployTab) Connect();
                 else if(session==null) Start();
                 else Confirm();
             };
             accounts.SelectionChanged+=(s,e)=>ShowPlan();
             Window.Closing+=(s,e)=>{
+                if(gatewayChanging) {e.Cancel=true;Status("正在确认云端版本，请在核对或恢复完成后关闭。");return;}
+                if(gatewayPublishing && MessageBox.Show(Window,"中止后，已创建的 Netlify 站点可能仍会保留。确认退出？",
+                    "中止网关部署",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes) {e.Cancel=true;return;}
                 if(approved!=null && !Deployed && MessageBox.Show(Window,"中止部署可能保留已创建的云端资源。仍要退出吗？",
                     "中止部署",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes) e.Cancel=true;
             };
@@ -94,26 +99,32 @@ namespace ScriptLatch.Desktop
         {
             var label=Label("Status");
             label.Text=message;
+            label.Visibility=string.IsNullOrEmpty(message)?Visibility.Collapsed:Visibility.Visible;
             label.Foreground=error?Brushes.Firebrick:Brushes.RoyalBlue;
             Fade(label);
         }
 
-        private void Switch(bool deploy)
+        private void Switch(bool deploy,bool gateway=false)
         {
             if(session!=null) return;
             deployTab=deploy;
+            gatewayTab=gateway;
             token.Clear();
-            Action("ConnectTab").Tag=deploy?null:"Selected";
+            Action("ConnectTab").Tag=deploy||gateway?null:"Selected";
             Action("DeployTab").Tag=deploy?"Selected":null;
-            Find<StackPanel>("Connection").Visibility=deploy?Visibility.Collapsed:Visibility.Visible;
+            Action("GatewayTab").Tag=gateway?"Selected":null;
+            Find<StackPanel>("GatewayPanel").Visibility=gateway?Visibility.Visible:Visibility.Collapsed;
+            Find<StackPanel>("Connection").Visibility=deploy||gateway?Visibility.Collapsed:Visibility.Visible;
             Find<StackPanel>("Deployment").Visibility=deploy?Visibility.Visible:Visibility.Collapsed;
-            Action("Remove").Visibility=!deploy && current!=null?Visibility.Visible:Visibility.Collapsed;
+            Action("Remove").Visibility=!deploy && !gateway && current!=null?Visibility.Visible:Visibility.Collapsed;
             Action("Backup").Visibility=deploy && Directory.Exists(backup)?Visibility.Visible:Visibility.Collapsed;
             primary.Content=deploy?"授权 Cloudflare":"连接服务器";
+            primary.IsDefault=!gateway;
             primary.IsEnabled=true;
             LoginHint();
             Status("");
-            Fade(Find<StackPanel>(deploy?"Deployment":"Connection"));
+            if(gateway) ResetGateway();
+            Fade(Find<StackPanel>(gateway?"GatewayPanel":deploy?"Deployment":"Connection"));
         }
 
         private void LoginHint()
@@ -257,6 +268,7 @@ namespace ScriptLatch.Desktop
                 case "subdomain": return "请先在 Cloudflare 的 Workers & Pages 中注册 workers.dev 子域名，再重试。";
                 case "limit": return "Cloudflare 提示额度受限，请检查用量和账户限制。";
                 case "config": return "无法读取部署配置。请检查权限或从备份恢复原目录。";
+                case "recovery": return GatewayMessage(phase,true);
                 case "address": return "未确认发布地址。请到 Cloudflare 核对服务，或用原账户重试。";
                 default: return "部署未完成。请核对网络、D1 和 Workers 权限，使用同一账户重试。";
             }

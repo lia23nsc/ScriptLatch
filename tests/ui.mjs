@@ -271,6 +271,40 @@ try {
   assert.equal(await page.locator('#token').inputValue(),'')
   assert.deepEqual(issues,[])
   console.log('UI passed: desktop, mobile, folder input, EXE, ZIP extraction and run, approvals, filtering, reduced motion and login')
+
+  // Exercise the public diagnostic page on a phone-sized viewport without a cloud account.
+  const check=await browser.newPage({viewport:{width:360,height:780},reducedMotion:'reduce'})
+  check.setDefaultTimeout(6000)
+  const actions=[]
+  let limited=false
+  await check.route('**/*',async route=>{
+    const req=route.request(),url=new URL(req.url())
+    assert.equal(url.origin,'https://gateway.example')
+    if(req.method()==='POST'){
+      assert.equal(req.headers().authorization,undefined)
+      assert.equal(req.headers().cookie,undefined)
+      assert.equal(req.postData(),'{}')
+      actions.push(url.pathname)
+      return route.fulfill({status:limited?429:403,json:{error:'设备验证失败，请检查系统时间'}})
+    }
+    if(url.pathname==='/')return route.fulfill({contentType:'text/html; charset=utf-8',
+      body:readFileSync('gateway/index.html','utf8').replace('data-worker="unknown"','data-worker="ready"')})
+    assert.ok(['/mark.svg','/site.css','/check.js'].includes(url.pathname))
+    return route.fulfill({path:url.pathname==='/mark.svg'?'web/mark.svg':'gateway'+url.pathname})
+  })
+  await check.goto('https://gateway.example/')
+  await check.locator('#test').click()
+  await check.locator('#result.pass').waitFor()
+  assert.deepEqual(actions,['/api/client/claim','/api/client/finish','/api/client/reinstall'])
+  assert.match(await check.locator('#note').textContent(),/未使用激活码/)
+  assert.ok(await check.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1))
+  await check.screenshot({path:join(dir,'gateway-mobile.png'),fullPage:true})
+  limited=true
+  await check.locator('#test').click()
+  await check.locator('#result.fail').waitFor()
+  assert.match(await check.locator('#note').textContent(),/频繁/)
+  assert.equal(actions.length,4)
+  console.log('Gateway mobile UI passed with simulated success and rate-limit responses')
 } finally {
   await browser?.close()
   await service.stop()

@@ -59,13 +59,16 @@ async function admin(env, action, input) {
     return product
   }
   if (action==='build' || action==='issue') {
-    const product=input.product ? await sql(env,'SELECT id,name,mode FROM products WHERE id=?',clean(input.product,36)).first() : null
+    // A routing check uses the real package response without registering an activatable build.
+    const preview=action==='build' && input.preview===true && !input.product
+    const product=preview ? {id:id(),name:'ScriptLatch 连接自检',mode:'once'} :
+      input.product ? await sql(env,'SELECT id,name,mode FROM products WHERE id=?',clean(input.product,36)).first() : null
     if (input.product || action==='build') requireThat(product,'未找到产品',404)
     if (action==='build') {
       const origin=activationOrigin(env.ACTIVATION_ORIGIN)
       const build=id()
-      await sql(env,'INSERT INTO builds(id,product,created) VALUES(?,?,?)',build,product.id,now).run()
-      return {build,product,activationOrigin:origin,publicKey:publicKey(env),key:b64(await contentKey(env.KEY_SECRET,build))}
+      if(!preview) await sql(env,'INSERT INTO builds(id,product,created) VALUES(?,?,?)',build,product.id,now).run()
+      return {build,product,preview:preview||undefined,activationOrigin:origin,publicKey:publicKey(env),key:b64(await contentKey(env.KEY_SECRET,build))}
     }
     const mode=product?.mode ?? input.mode
     requireThat(['once','offline'].includes(mode),'选择授权模式')

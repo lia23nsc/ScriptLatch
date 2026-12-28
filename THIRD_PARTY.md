@@ -4,7 +4,9 @@ ScriptLatch is licensed under AGPL-3.0-only. Original components and adapted por
 
 ## Windows desktop edition
 
-The Community deployment wizard bundles [Wrangler](https://github.com/cloudflare/workers-sdk) 4.177.0 and its locked Windows x64 dependencies in Cloudflare.zip. That archive includes NOTICE.txt, Apache-2.0.txt and the upstream package license files. Wrangler runs only when the operator starts Cloudflare deployment.
+The Community deployment wizard bundles [Wrangler](https://github.com/cloudflare/workers-sdk) 4.177.0 and its locked Windows x64 dependencies in Cloudflare.zip. That archive includes NOTICE.txt, Apache-2.0.txt and the upstream package license files. Wrangler runs when the operator authorizes a Cloudflare deployment or a managed gateway switch.
+
+The optional customer gateway wizard uses [Netlify CLI](https://github.com/netlify/cli) 27.33.0. On first use it downloads [npm CLI](https://github.com/npm/cli) 11.19.0 and checks its SHA-512 digest, then installs the dependencies pinned in tools/netlify/package-lock.json from the npm registry with lifecycle scripts disabled. Installed packages retain their upstream license files. No Netlify account or download is required for local activation tests.
 
 The desktop edition uses [Microsoft Edge WebView2](https://github.com/MicrosoftEdge/WebView2Samples) SDK 1.0.4402.50. Its loader and managed libraries are accompanied by the SDK notice in WebView2-LICENSE.txt. The separately installed Microsoft Edge WebView2 Runtime is required. The installer is built using [WiX Toolset](https://github.com/wixtoolset/wix3) 3.14.1.
 

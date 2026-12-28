@@ -38,6 +38,8 @@ namespace ScriptLatch.Desktop
         public string phase { get; set; }
         public string url { get; set; }
         public CloudPlan[] plans { get; set; }
+        public GatewayPlan[] sites { get; set; }
+        public int elapsed { get; set; }
         public string id { get; set; }
         public string origin { get; set; }
     }
@@ -90,11 +92,11 @@ namespace ScriptLatch.Desktop
             return target;
         }
 
-        internal async Task Run(string root,string data,Action<CloudNotice> report)
+        internal async Task Run(string root,string data,Action<CloudNotice> report,string gatewayRequest=null)
         {
             string tools=await Task.Run(()=>Extract(root,data));
             if(stopped) return;
-            var start=new ProcessStartInfo(Path.Combine(root,"runtime","node.exe"),"deploy.mjs") {
+            var start=new ProcessStartInfo(Path.Combine(root,"runtime","node.exe"),gatewayRequest==null?"deploy.mjs":"deploy.mjs gateway") {
                 WorkingDirectory=root,UseShellExecute=false,CreateNoWindow=true,
                 RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true,
                 StandardOutputEncoding=Encoding.UTF8,StandardErrorEncoding=Encoding.UTF8
@@ -111,6 +113,7 @@ namespace ScriptLatch.Desktop
             using(process=Process.Start(start)) {
                 try {
                     process.BeginErrorReadLine();
+                    if(gatewayRequest!=null) process.StandardInput.WriteLine(gatewayRequest);
                     while(!stopped) {
                         var line=await process.StandardOutput.ReadLineAsync();
                         if(stopped) break;
@@ -133,6 +136,13 @@ namespace ScriptLatch.Desktop
             if(stopped || process==null || submitted || !plan.Valid()) throw new InvalidOperationException();
             submitted=true;
             process.StandardInput.WriteLine(plan.id);
+        }
+
+        internal void GatewayChoice(string value)
+        {
+            if(stopped || process==null || !Regex.IsMatch(value??"",@"\A(n[0-9]{1,5}|retry|switch)\z"))
+                throw new InvalidOperationException();
+            process.StandardInput.WriteLine(value);
         }
 
         public void Dispose()

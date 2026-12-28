@@ -3,6 +3,7 @@ import {copyFileSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
 import {bundleRuntime} from './runtime.mjs'
 import {windowsVersion} from './version.mjs'
+import {gatewayTemplates} from './gateway.mjs'
 
 const {version}=JSON.parse(readFileSync('package.json','utf8'))
 const {assembly}=windowsVersion(version)
@@ -33,6 +34,8 @@ await Promise.all([
   build({entryPoints:['web/app.mjs'],outfile:'dist/public/app.js',bundle:true,format:'esm',minify:true}),
   build({entryPoints:['server/local.mjs'],outfile:'dist/local.mjs',bundle:true,platform:'node',format:'esm',target:'node24'}),
   build({entryPoints:['server/worker.mjs'],outfile:'dist/worker.mjs',bundle:true,format:'esm',target:'es2022',minify:true}),
-  desktop && build({entryPoints:['tools/deploy-desktop.mjs'],outfile:'dist/deploy.mjs',bundle:true,platform:'node',format:'esm',target:'node24'})
+  desktop && build({entryPoints:['tools/deploy-desktop.mjs'],outfile:'dist/deploy.mjs',bundle:true,platform:'node',format:'esm',target:'node24',
+    define:{SL_GATEWAY_FILES:JSON.stringify(gatewayTemplates()),SL_NL_LOCK:JSON.stringify(readFileSync('tools/netlify/package-lock.json','utf8')),
+      SL_NL_PACKAGE:JSON.stringify(readFileSync('tools/netlify/package.json','utf8'))}})
 ])
 console.log('Built dist/')

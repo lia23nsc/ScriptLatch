@@ -27,6 +27,15 @@ before(async ()=>{
 })
 after(async ()=>service?.stop?.())
 
+test('Admin-only gateway preview leaves the real product and license lists unchanged',async()=>{
+  const before=await service.admin('state')
+  assert.equal((await service.send('admin/build',{preview:true})).status,401)
+  const preview=await service.admin('build',{preview:true})
+  assert.equal(preview.preview,true)
+  assert.ok(preview.build && preview.publicKey && preview.key)
+  assert.deepEqual(await service.admin('state'),before)
+})
+
 test('gateway must be a bare HTTPS origin',()=>{
   assert.equal(activationOrigin(undefined),undefined)
   assert.equal(activationOrigin('https://gateway.example/'),'https://gateway.example')

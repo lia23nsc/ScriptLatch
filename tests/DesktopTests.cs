@@ -91,6 +91,15 @@ namespace ScriptLatch.Desktop
             Require(CloudDeployment.LoginPage("https://dash.cloudflare.com/oauth2/auth?state=example") &&
                 !CloudDeployment.LoginPage("https://dash.cloudflare.com.other.invalid/oauth2/auth") &&
                 !CloudDeployment.LoginPage("https://example.invalid/oauth2/auth"),"OAuth host");
+            const string login="https://app.netlify.com/authorize?response_type=ticket&ticket=example&utm_source=cli&utm_campaign=integrations";
+            Require(GatewayPlan.LoginPage(login) && !GatewayPlan.LoginPage(login+"&return=https://other.invalid") &&
+                !GatewayPlan.LoginPage(login.Replace(".com/",".com.other.invalid/")),"Netlify authorization page");
+            foreach(string bad in new[]{"https://preview--gateway.netlify.app","https://gateway.netlify.app/api",
+                "http://gateway.netlify.app","https://gateway.netlify.app.invalid"}) {
+                bool rejected=false;
+                try {GatewayPlan.Address(bad);} catch(InvalidDataException) {rejected=true;}
+                Require(rejected,"Invalid gateway accepted");
+            }
             var account=new AdminLogin(data,site);
             Require(account.Profile!=new AdminLogin(data,"https://other.invalid").Profile,"Distinct server profiles");
             string sample=Guid.NewGuid().ToString("N");
@@ -111,6 +120,10 @@ namespace ScriptLatch.Desktop
                     var address=(TextBox)window.FindName("Address");
                     var remember=(CheckBox)window.FindName("Remember");
                     Require(address.Text=="" && remember.IsChecked==false && !account.Saved,"No preset account or token");
+                    Click(window,"GatewayTab");
+                    Require(!((Button)window.FindName("Primary")).IsEnabled && ((Button)window.FindName("CheckGateway")).IsEnabled,
+                        "Direct diagnostics work without a configured issuer, deployment does not");
+                    Click(window,"ConnectTab");
                     address.Text=site;
                     await Task.Delay(220);
                     Capture(window,"settings");
@@ -157,6 +170,48 @@ namespace ScriptLatch.Desktop
             Require(result && wizard.Deployed && wizard.Origin.EndsWith(".fixture.workers.dev") && wizard.Remember,"Configure returned address");
             var fresh=new AdminLogin(data,wizard.Origin);
             Require(!fresh.Saved && fresh.Unseal(wizard.Supplied).Length>=32,"Remember only after server accepts");
+            var gateway=new ServerWindow(owner,fixture,data,wizard.Origin);
+            window=gateway.Window;
+            window.ShowActivated=false;
+            window.Opacity=0;
+            window.ContentRendered+=async(s,e)=>{
+                try {
+                    Click(window,"GatewayTab");
+                    var primary=(Button)window.FindName("Primary");
+                    var sites=(ComboBox)window.FindName("GatewaySites");
+                    var address=(TextBox)window.FindName("GatewayAddress");
+                    var message=(TextBlock)window.FindName("Status");
+                    Require(primary.IsEnabled && !primary.IsDefault && address.Text=="","Explicit Netlify consent");
+                    await Task.Delay(230);
+                    Capture(window,"gateway");
+                    Click(window,"Primary");
+                    await Wait(()=>Task.FromResult(sites.Items.Count>0 || primary.IsEnabled),"Netlify team plans");
+                    Require(sites.Items.Count==2 && !primary.IsEnabled,"Explicit Netlify team and project selection");
+                    sites.SelectedIndex=0;
+                    Require(primary.IsEnabled && primary.Content.ToString()=="一键部署网关","New dedicated project");
+                    await Task.Delay(230);
+                    Capture(window,"gateway-plan");
+                    Click(window,"Primary");
+                    await Wait(()=>Task.FromResult(primary.IsEnabled),"Netlify visibility");
+                    Require(primary.Content.ToString()=="重新检测" && ((Button)window.FindName("OpenSite")).IsVisible,"Retry private project");
+                    await Task.Delay(230);
+                    Capture(window,"gateway-visibility");
+                    Click(window,"Primary");
+                    await Wait(()=>Task.FromResult(primary.IsEnabled),"Confirm worker authorization");
+                    Require(primary.Content.ToString()=="授权并切换" && address.IsReadOnly,"Separate Cloudflare consent");
+                    Click(window,"Primary");
+                    await Wait(()=>Task.FromResult(primary.IsEnabled),"Verify Worker switch");
+                    Require(message.Text.Contains("测试包地址") && !address.IsReadOnly && gateway.Origin==null,"No admin origin switch");
+                    Click(window,"CheckGateway");
+                    await Wait(()=>Task.FromResult(primary.IsEnabled),"Direct check");
+                    Require(message.Text.Contains("未测试真实激活") && message.Text.Contains("27 毫秒"),"Check accurately labelled");
+                } catch(Exception err) {failure=err;}
+                finally {window.Close();}
+            };
+            window.ShowDialog();
+            if(failure!=null) throw failure;
+            Require(!fresh.Saved,"Gateway flow must not save or reuse the administrator login");
+            Console.WriteLine("PASS: native Netlify wizard with simulated plan, private project retry, explicit switch and direct check.");
             Console.WriteLine("PASS: native settings, origin isolation, offline two-account wizard, selected Worker address and credential handoff.");
         }
 

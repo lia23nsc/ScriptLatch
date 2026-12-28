@@ -13,13 +13,16 @@ export function workerProject(root,name,dist=resolve('dist')) {
   assert.ok(validName(name),'无效的 Worker 名称')
   const config=join(root,'wrangler.json'), keys=join(root,'secrets.json'), script=join(root,'worker.mjs')
   const schema=join(dist,'schema.sql'),destination=join(root,'public'),database=name+'-licenses'
-  function configure(id,activation,account) {
+  function configuration(id,activation,account) {
     const settings={name,main:'worker.mjs',compatibility_date:'2026-09-01',workers_dev:true,preview_urls:false,
       assets:{directory:'./public',binding:'ASSETS',run_worker_first:true},
       d1_databases:id?[{binding:'DB',database_name:database,database_id:id}]:[]}
     if(activation) settings.vars={ACTIVATION_ORIGIN:activationOrigin(activation)}
     if(account) settings.account_id=account
-    writeFileSync(config,JSON.stringify(settings,null,2))
+    return settings
+  }
+  function configure(id,activation,account) {
+    writeFileSync(config,JSON.stringify(configuration(id,activation,account),null,2))
   }
   async function init({local=false,account}={}) {
     mkdirSync(root,{recursive:true})
@@ -37,7 +40,7 @@ export function workerProject(root,name,dist=resolve('dist')) {
     const db=settings.d1_databases?.[0]
     if(db) validateDatabase(db)
     // Never run custom build commands or upload arbitrary files from the operator's directory.
-    configure(db?.database_id,account?undefined:settings.vars?.ACTIVATION_ORIGIN,settings.account_id)
+    configure(db?.database_id,settings.vars?.ACTIVATION_ORIGIN,settings.account_id)
     mkdirSync(destination,{recursive:true})
     for(const file of staticFiles) copyFileSync(join(dist,'public',file),join(destination,file))
     copyFileSync(join(dist,'worker.mjs'),script)
@@ -63,5 +66,5 @@ export function workerProject(root,name,dist=resolve('dist')) {
     stage('publish')
     await run('deploy','--secrets-file',keys)
   }
-  return {root,config,keys,script,schema,destination,database,init,prepare,deploy}
+  return {root,config,keys,script,schema,destination,database,init,prepare,deploy,configuration}
 }

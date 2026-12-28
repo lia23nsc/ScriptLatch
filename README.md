@@ -2,13 +2,13 @@
 
 把 Python、PowerShell、BAT 或 CMD 脚本打包成带授权的 Windows EXE。可选择**一次成功安装**，或**首次激活后在原机离线运行**。
 
-例如，你写了一套一键配置脚本，配套的原厂安装包有 15 GB。只需把脚本和必要配置封装进 EXE，安装包留在外面。只改脚本时，大文件无需重传。新 EXE 有独立编号，已激活的旧授权不会自动转移。
+**只改一行 BAT，还要重发 15 GB 吗？** 客户保留了内容和相对路径都没变的外置资源时，只需发新版 EXE，再单独发一个新授权码。原厂资源留在客户电脑上，已激活的旧授权不会自动转到新包。
 
-**[下载 MSI 安装包](https://github.com/lia23nsc/ScriptLatch/releases/download/v0.1.0-beta.3/ScriptLatch-Community-0.1.0-beta.3-win-x64.msi)** · **[下载 ZIP 便携包](https://github.com/lia23nsc/ScriptLatch/releases/download/v0.1.0-beta.3/ScriptLatch-Community-0.1.0-beta.3-win-x64.zip)** · [SHA-256 校验清单](https://github.com/lia23nsc/ScriptLatch/releases/download/v0.1.0-beta.3/SHA256SUMS.txt) · [发布说明](https://github.com/lia23nsc/ScriptLatch/releases/tag/v0.1.0-beta.3)
+**[下载 MSI 安装包](https://github.com/lia23nsc/ScriptLatch/releases/download/v0.1.0-beta.4/ScriptLatch-Community-0.1.0-beta.4-win-x64.msi)** · **[下载 ZIP 便携包](https://github.com/lia23nsc/ScriptLatch/releases/download/v0.1.0-beta.4/ScriptLatch-Community-0.1.0-beta.4-win-x64.zip)** · [SHA-256 校验清单](https://github.com/lia23nsc/ScriptLatch/releases/download/v0.1.0-beta.4/SHA256SUMS.txt) · [发布说明](https://github.com/lia23nsc/ScriptLatch/releases/tag/v0.1.0-beta.4)
 
-Windows x64 · v0.1.0-beta.3 预发布版 · 未做 Windows 代码签名 · [AGPL-3.0-only](LICENSE)
+Windows x64 · v0.1.0-beta.4 预发布版 · 未做 Windows 代码签名 · [AGPL-3.0-only](LICENSE)
 
-**从 beta.2 升级**　打包前请核对「加密」「外置」「排除」三类文件。旧版未勾选的文件会明文外置。已有自托管服务请先备份，再更新远程管理台。仅更新桌面程序不会改变远程页面。
+**beta.4 新增可选的 Netlify 客户网关。** 可以直接检查三个客户接口，无需消耗授权码。自检通过后仍要在目标网络用测试码验证。已有服务请先备份，旧 EXE 仍使用生成时的地址。[部署与升级说明](docs/deploy.md)
 
 - **脚本作者**任选一个管理端包。安装 MSI，或完整解压 ZIP 后运行 `ScriptLatch Community.exe`。需要 .NET Framework 4.8 和 [Edge WebView2 运行时](https://developer.microsoft.com/zh-cn/microsoft-edge/webview2/)。管理端已包含 Node.js 和 Wrangler。
 - **收到授权包的客户**无需下载管理端。确认来源与激活地址后，运行作者发来的 EXE 并输入授权码。电脑需要 Windows x64、.NET Framework 4.8，以及脚本所需的解释器和依赖。
@@ -23,9 +23,12 @@ Windows x64 · v0.1.0-beta.3 预发布版 · 未做 Windows 代码签名 · [AGP
 
 想看到执行记录？用 [check-install.cmd](examples/installation/check-install.cmd) 作为入口打包。每次成功执行，EXE 旁的 `ScriptLatch-test-result.txt` 会多一行。用已消费的旧码重试，行数应保持不变。
 
-下图演示了一个工位配置工具。批处理和配置文件加密到 EXE，15 GB 的测试文件和说明文件外置，另外两项排除。
+本机演示把批处理和配置共 105 字节加密进 EXE，15 GiB 稀疏占位文件和说明文件明文外置。这个示例生成的 EXE 为 184,030 字节。其他项目的体积取决于脚本和所选文件。[查看完整工作台截图](docs/preview.png)
 
-![打包工作台里分别有两个加密、外置和排除的文件](docs/preview.png)
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/preview.png">
+  <img src="docs/demo.gif" alt="保留外置资源，只更新 EXE 和授权码。一次安装成功后再次运行会提示申请重装。">
+</picture>
 
 ## 选择授权方式
 
@@ -42,6 +45,7 @@ Windows x64 · v0.1.0-beta.3 预发布版 · 未做 Windows 代码签名 · [AGP
 
 - **已有服务**　打开「服务器设置 → 连接已有服务」，填入可信的 ScriptLatch HTTPS 管理台根地址，然后登录。
 - **第一次部署**　打开「服务器设置 → 免费部署」，在浏览器授权自己的 Cloudflare 账户。核对账户和套餐后点「一键部署」。向导会部署 Workers 和 D1，成功后回填服务地址。免费计划有额度限制，请先用测试码在客户所在网络完成一次激活和结果回传。
+- **可选的 Netlify 客户网关**　在「服务器设置 → 客户网关」中授权自己的 Netlify 账户并部署专用网关。请先阅读[部署、费用及家庭宽带和校园网验收](docs/deploy.md)，用目标网络实测。旧 EXE 仍使用原地址。
 
 在打包工作台选择文件夹。用文件名或交付方式筛选文件，把入口脚本设为「加密」。
 
@@ -82,7 +86,7 @@ npm run build:desktop
 | 命令 | 用途 |
 | --- | --- |
 | `npm test` | 授权并发、交付 ZIP、Windows EXE、失败重试、断网补报、离线许可。需要 Python 3 和允许执行本地脚本的 PowerShell |
-| `npm run test:desktop` | WebView2 登录隔离、模拟云部署、本机打包、激活、旧码拒绝和外置资源交付。仅测账户流程可加 `-- --account` |
+| `npm run test:desktop` | WebView2 登录隔离、模拟 Cloudflare 与 Netlify 向导、本机打包、激活、旧码拒绝和外置资源交付。仅测账户流程可加 `-- --account` |
 | `npm run test:ui` | 浏览器、移动视口和 WPF 界面流程。需要本机 NTFS 和 Chrome，使用 Edge 时先设置 `$env:SL_BROWSER='msedge'` |
 | `npm run test:zip64` | 可选，在 NTFS 上用 15 GiB 稀疏测试文件验证 ZIP64 |
 | `npm run cloud -- check` | 本地验证 Wrangler 构建、建表和接口，不创建公网资源 |
@@ -90,7 +94,7 @@ npm run build:desktop
 
 只需要[浏览器版](docs/quickstart.txt)时，执行 `npm run build`，再运行 `.\dist\ScriptLatch.exe`。使用 `npm run package` 生成浏览器版便携包。
 
-版本来自 `package.json`。MSI 的第三段使用补丁号乘以 100 加发布序号，beta.1 到 beta.98 依次使用 1 到 98，正式版使用 99。比如 `0.1.0-beta.3` 对应 MSI `0.1.3`，Windows 文件版本 `0.1.0.3`。应用界面和安装包文件名保留完整版本号。
+版本来自 `package.json`。MSI 的第三段使用补丁号乘以 100 加发布序号，beta.1 到 beta.98 依次使用 1 到 98，正式版使用 99。比如 `0.1.0-beta.4` 对应 MSI `0.1.4`，Windows 文件版本 `0.1.0.4`。应用界面和安装包文件名保留完整版本号。
 
 </details>
 

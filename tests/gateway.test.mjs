@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 import edge from '../gateway/activation.js'
 import {start} from './support.mjs'
 import worker from '../server/worker.mjs'
+import {probeGateway} from '../tools/netlify-gateway.mjs'
 
 const testHost='https://gateway.example'
 const route='/api/client/claim'
@@ -42,6 +43,10 @@ test('isolated edge using original licence service and device proofs',async t=>{
   assert.equal((await send(route,{}, {'content-type':'text/plain'})).status,415)
   assert.equal((await send(route,{v:'a'.repeat(16500)})).status,413)
   assert.equal(forwarded.length,0)
+  const duration=await probeGateway({origin:'https://scriptlatch-check.netlify.app',
+    request:(url,options)=>edge(new Request(url,options),context)})
+  assert.ok(duration>=0)
+  assert.deepEqual(forwarded,[route,route,'/api/client/finish','/api/client/reinstall'])
   assert.match(await (await edge(new Request(testHost),context)).text(),/data-worker="ready"/)
   const dry=await send(route,{}, {origin:testHost})
   assert.equal(dry.status,403)

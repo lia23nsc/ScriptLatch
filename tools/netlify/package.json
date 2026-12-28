@@ -1,0 +1,7 @@
+{
+  "name": "scriptlatch-netlify-tools",
+  "private": true,
+  "dependencies": {
+    "netlify-cli": "27.33.0"
+  }
+}

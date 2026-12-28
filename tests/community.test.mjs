@@ -67,7 +67,7 @@ test('A retry after D1 creation preserves database, service keys and the signed 
   const base=workspace('deploy'),home=workspace('session'),dist=resolve('dist')
   const plans=accountPlans(identity,base)
   const project=workerProject(join(base,id),plans[0].name,dist)
-  const uuid=crypto.randomUUID()
+  const uuid=crypto.randomUUID(),version=crypto.randomUUID()
   const phases=[],calls=[]
   const stage=phase=>phases.push(phase)
   let fail=true
@@ -89,7 +89,7 @@ test('A retry after D1 creation preserves database, service keys and the signed 
       assert.equal(settings.vars,undefined)
       assert.equal(settings.preview_urls,false)
       assert.equal(settings.assets.directory,'./public')
-      writeFileSync(output,JSON.stringify({type:'deploy',worker_name:settings.name,targets:[settings.name+'.example.workers.dev']}))
+      writeFileSync(output,JSON.stringify({type:'deploy',worker_name:settings.name,version_id:version,targets:[settings.name+'.example.workers.dev']}))
     }
   }
   await assert.rejects(deployAccount({base,dist,home,plans,id,run,stage}),/network unavailable/)
@@ -103,6 +103,10 @@ test('A retry after D1 creation preserves database, service keys and the signed 
   assert.deepEqual(phases,['config','database','schema','config','schema','publish','address'])
   assert.equal(origin,'https://'+plans[0].name+'.example.workers.dev')
   assert.equal(readFileSync(join(project.root,'origin.txt'),'utf8').trim(),origin)
+  assert.equal(readFileSync(join(project.root,'version.txt'),'utf8').trim(),version)
+  writeFileSync(join(project.root,'gateway-pending.json'),'{}')
+  await assert.rejects(deployAccount({base,dist,home,plans:next,id,run,stage}),/recovery/)
+  assert.deepEqual(calls,['create','execute','execute','deploy'])
   assert.ok(readFileSync(project.keys).equals(keys),'Deployment must not regenerate keys')
   assert.deepEqual(readdirSync(project.destination).sort(),[...staticFiles].sort())
   const secrets=read(project.keys)
@@ -114,13 +118,15 @@ test('A retry after D1 creation preserves database, service keys and the signed 
   assert.throws(()=>project.prepare(id),/静态目录/)
 })
 
-test('Only a CLI operator who configured a dedicated gateway gets a separate activation origin',async()=>{
-  const project=workerProject(workspace('cli-deploy'),'isolated-example')
-  await project.init({local:true})
-  const cfg=read(project.config)
-  cfg.vars={ACTIVATION_ORIGIN:'https://activate.example/'}
-  writeFileSync(project.config,JSON.stringify(cfg))
-  project.prepare()
-  assert.equal(read(project.config).vars.ACTIVATION_ORIGIN,'https://activate.example')
-  await assert.rejects(project.init(),/已有配置/)
+test('Both desktop and CLI updates preserve a previously selected gateway and strip unrelated variables',async()=>{
+  for(const account of [undefined,id]){
+    const project=workerProject(workspace('configured-deploy'),'isolated-example')
+    await project.init({local:true,account})
+    const cfg=read(project.config)
+    cfg.vars={ACTIVATION_ORIGIN:'https://activate.example/',OTHER:'discard'}
+    writeFileSync(project.config,JSON.stringify(cfg))
+    project.prepare(account)
+    assert.deepEqual(read(project.config).vars,{ACTIVATION_ORIGIN:'https://activate.example'})
+    await assert.rejects(project.init(),/已有配置/)
+  }
 })

@@ -35,7 +35,37 @@
 
 额度由账户内项目共享，统计还包括管理操作、索引更新等。一次授权可能产生多次请求和多行读写。免费额度耗尽可能导致请求失败，付费计划可能计费，实际以 Cloudflare 控制台及官方文档为准。向导不会帮你升级套餐。
 
-不同地区、校园网和运营商对 `workers.dev` 的连通性可能不同。在目标网络实际完成领取、运行和结果回传后再批量发包。需要自定义客户网关时，可按下方命令行流程配置自己的网关。桌面一键部署默认使用同一 Worker，未指定第三方客户网关。
+不同地区、校园网和运营商对 `workers.dev` 的连通性可能不同。默认由同一个 Worker 提供管理台和激活服务。客户直连困难时可以增加下面的网关。
+
+## 可选的 Netlify 客户网关
+
+适用于 Community 桌面版 `0.1.0-beta.4`。beta.3 可使用后面的命令行流程。Netlify 只提供客户入口，仍需要可从公网访问的兼容 ScriptLatch 授权服务。
+
+1. 部署完 Cloudflare 或连接自己的 **HTTPS 管理台** 后，再次打开「服务器设置 → 客户网关」。先核对管理服务域名。它会出现在公开的网关源码中。不要填写内网、私人服务或带凭据的地址。
+2. 点「授权 Netlify」。首次使用从 npm 官方仓库安装锁定版本的 [Netlify CLI](https://docs.netlify.com/api-and-cli-guides/cli-guides/get-started-with-cli/)，需要系统 tar、网络和磁盘空间。使用者本人在浏览器登录并授权自己的 Netlify 账户，应用不要求粘贴令牌。CLI 凭据保存在本次会话的独立临时目录中，正常退出时删除。浏览器登录和平台端授权由账户本人管理。若程序异常终止，检查本地 `Sessions` 目录和账户授权记录，不要公开日志。
+3. 核对团队、套餐和正式域名。推荐「新建专用站点」。也可以选择没有发布记录和仓库绑定的空站，或只检查已存在的 `scriptlatch-` 网关。点击「一键部署网关」会向所选团队发布一个 [Edge Function](https://docs.netlify.com/build/edge-functions/get-started/) 和网络自检页。已有内容的项目不会被覆盖。中断后先查 Netlify 控制台，确认是否已经创建或发布。
+4. 若提示匿名访问受限，点「站点可见性设置」。在该项目的 [Project visibility](https://docs.netlify.com/manage/security/secure-access-to-sites/project-visibility/) 中，由本人把 Production 设为 Public，预览保持 Private。保存后回到向导点「重新检测」。此操作只复查，不重复发布。不要修改整个团队的访问设置。
+5. 向导检查匿名首页、上游服务、网关源码和三个客户接口。通过后，匹配的本机部署可点「授权并切换」。本人授权 Cloudflare 后，向导核对账户、当前版本及之前的包地址，上传候选版本并切换，生成临时 EXE 核对包头中的实际地址。临时包不落盘、不登记产品、不消耗授权码。确认后才保存本机配置。**已有 EXE 不会改变地址，必须重新打包。**
+
+只有本机同版本向导部署、备份完整且与当前服务匹配的 Worker 可自动切换。没有部署记录的服务、旧版本、使用自定义域名或本机文件不匹配的服务，请按下方「手动配置客户入口」操作。向导不会把自托管服务的管理员登录转交给 Netlify。普通 Cloudflare 更新保留配置中已有的 `ACTIVATION_ORIGIN`。
+
+### 数据、费用和失败处理
+
+- 管理员凭据只用于原管理服务。网关只转发 `claim`、`finish` 和 `reinstall` 三个客户 POST 接口，激活码、设备证明和结果会经过 Netlify。管理数据库和签名密钥仍留在原服务。管理端自身需要能访问原服务。
+- [Netlify 按积分计费的 Free 计划](https://docs.netlify.com/manage/billing/billing-for-credit-based-plans/credit-based-pricing-plans/)每月 300 积分，由团队共享。生产部署、请求及流量等会占用额度。[免费额度用尽可能暂停团队所有项目](https://docs.netlify.com/manage/billing/billing-for-credit-based-plans/billing-faq-for-credit-based-plans/)，激活和回传也会受影响。付费计划可能计费。以实际团队控制台为准，不能由积分直接推算客户数。
+- 未通过前置核对时不切换 Worker。若版本切换后的包地址核验失败，向导会尝试切回原版本。请避免多人同时部署。断网、进程被强制结束或检测到第三方版本时，可能无法确认回退结果，此时暂停发包。
+- 发现 `gateway-pending.json` 时，先备份整个部署目录，核对 Cloudflare 的当前部署、文件中的 `previousVersion` 和 `candidate` 以及旧地址与目标地址。若仍是候选版本且需恢复，在 Cloudflare 选择原版本重新部署，确认流量全部指向它，并核对新生成的包地址。若另有版本，先联系维护者，避免覆盖。确认本机 `wrangler.json`、`version.txt` 与已验证的版本一致后，将该记录移至私密备份再继续。不要删除密钥、重建库或用空配置覆盖现有服务。
+
+### 家庭宽带和宿舍校园网验收
+
+| 检查 | 操作 | 可以证明什么 |
+| --- | --- | --- |
+| 本机模拟 | 运行 `npm test` 和 `npm run test:desktop` | 向导分支、打包和本机授权逻辑通过，不代表公网可用 |
+| 无代理直连 | 家中和宿舍分别完成上网认证，关闭代理和 VPN，填入 `https://站名.netlify.app`，点「直连自检」 | 该网络此刻能匿名访问首页、上游及三个客户接口。自检发空请求，不使用授权码。系统级隧道或透明代理仍可能影响结果 |
+| 客户侧复查 | 让客户用浏览器打开网关根地址，点「检查激活接口」 | 检查客户浏览器当前的网络路径。客户无需安装管理端，请先关闭浏览器代理 |
+| 实际激活 | 从原管理台重新打包「一次安装」示例，确认客户激活地址为目标网关。每个网络用不同测试码，在 Windows 运行 EXE，核对领取、脚本退出 0、管理台显示已完成及重复用码被拒 | 仅证明这次真实激活和回传成功。若结果待回传，在原机补报，避免重复执行 |
+
+记录网络、时间、错误阶段和耗时即可，反馈前隐藏域名、授权码和设备信息。网关无法保证所有大陆地区、运营商和学校网络持续可用。
 
 ## 从源码做本机验证
 
@@ -66,27 +96,27 @@ npm run cloud -- init my-scriptlatch
 | `KEY_SECRET` | 按编号生成各包密钥、授权码和查询摘要。丢失后无法恢复原有授权 |
 | `SIGNING_JWK` | 签发许可。随意更换会导致旧包无法验证新签发的许可 |
 
-### 把客户激活流量放到 Netlify
+### 手动配置客户入口
 
 管理台继续使用 Cloudflare Worker。客户 EXE 的三个客户端请求可以通过一个公开的 Netlify Edge Function 转发到同一个 Worker，这样管理接口和管理员令牌不会出现在客户入口中。
 
-在正式 Worker 的 `wrangler.json` 中加入公开配置：
+先用桌面向导部署并复制已验证的网关地址。需要手动生成独立目录时，在源码根目录执行下面的命令，把示例替换成自己的上游地址。
+
+```powershell
+node tools/gateway.mjs https://issuer.example.com
+```
+
+使用自己的 Netlify 账户和支持 Edge Functions 的官方 CLI 从生成的目录发布，保留 `netlify.toml` 以及 `netlify/edge-functions`。仅上传 `public` 会缺失客户接口。先确认匿名首页为 200、三个空请求均返回预期的设备校验 403，并核实 `/edge-source.txt` 指向自己的上游。此时仍不要改管理台地址。
+
+备份服务配置后，把下面的公开变量合并到原 Worker 的 `wrangler.json`，保留其他配置并替换示例域名。已有兼容的自托管服务可使用其支持的同名服务端变量。
 
 ```json
 "vars": {
-  "ACTIVATION_ORIGIN": "https://你的-netlify-站点.netlify.app"
+  "ACTIVATION_ORIGIN": "https://scriptlatch-example.netlify.app"
 }
 ```
 
-它只影响以后从该管理台生成的包。管理台的 `admin` 接口仍在 Cloudflare 地址上，客户激活入口只处理 `claim`、`finish` 和 `reinstall`。Netlify 网关不保存数据库、授权码或签名密钥。
-
-Netlify 网关的模板在 `gateway/`，可用以下命令生成独立部署目录：
-
-```powershell
-node tools/gateway.mjs https://你的-worker.workers.dev
-```
-
-部署到 Netlify 后，先用匿名请求确认首页为 200、空的 `claim` 请求返回预期的 403，再从 Cloudflare 管理台重新生成 EXE。已经发出的包会继续使用包头中的旧地址，需要重新打包才能切换。
+沿用原服务的发布方式和原数据库重新部署。命令行管理的实例使用下方 `npm run cloud -- deploy` 命令，其他自托管服务按其文档重启或发布。重新打包示例，核实结果中的「客户激活地址」及测试码回传。地址不符就停止发包，恢复备份再部署。旧包仍依赖原地址，请保留其服务。
 
 `private` 已加入 Git 忽略规则。不要把其中的文件放入静态资源、截屏、公开仓库、聊天或客户包中。管理员令牌不是客户授权码。
 

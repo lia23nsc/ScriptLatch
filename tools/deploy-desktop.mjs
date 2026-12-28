@@ -1,8 +1,9 @@
-// Launched by Community only after the user chooses Cloudflare. No localhost admin HTTP endpoints.
+// Only started from native settings. No localhost admin HTTP endpoints.
 import {createInterface} from 'node:readline'
 import {mkdirSync,mkdtempSync,realpathSync,rmSync} from 'node:fs'
 import {join,dirname,basename} from 'node:path'
 import {wrangler,scopes,accountPlans,deployAccount} from './community-cloud.mjs'
+import {gatewaySession} from './gateway-session.mjs'
 
 const send=event=>process.stdout.write(JSON.stringify(event)+'\n')
 const controller=new AbortController()
@@ -17,7 +18,7 @@ const cli=join(process.env.SLC_TOOLS,'node_modules','wrangler','wrangler-dist','
 const run=wrangler(cli,home,controller.signal,url=>send({kind:'browser',url}))
 let phase='login',authorized=false
 const stage=value=>{phase=value;send({kind:'stage',phase})}
-try {
+async function cloudflare() {
   stage('login')
   await run(['login','--browser=false','--scopes',...scopes])
   authorized=true
@@ -30,8 +31,18 @@ try {
     const origin=await deployAccount({base,dist:import.meta.dirname,home,plans,id,run,stage})
     send({kind:'ready',id,origin})
   }
+}
+try {
+  if(process.argv[2]==='gateway') {
+    await gatewaySession({home,base,dist:import.meta.dirname,cli,data:process.env.SLC_DATA,signal:controller.signal,
+      send,stage,templates:SL_GATEWAY_FILES,next:async()=>{
+        const line=await input.next()
+        if(line.done || line.value.length>1024) throw Error('input')
+        return line.value
+      }})
+  } else await cloudflare()
 } catch(err) {
-  const known=['port','limit','identity','config','address','subdomain']
+  const known=['port','limit','identity','config','address','subdomain','recovery']
   if(!controller.signal.aborted) send({kind:'error',phase:known.includes(err.message)?err.message:phase})
   process.exitCode=1
 } finally {
