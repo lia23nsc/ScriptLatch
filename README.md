@@ -6,7 +6,9 @@
 
 **[下载 MSI 安装包](https://github.com/lia23nsc/ScriptLatch/releases/download/v0.1.0-beta.2/ScriptLatch-Community-0.1.0-beta.2-win-x64.msi)** · **[下载 ZIP 便携包](https://github.com/lia23nsc/ScriptLatch/releases/download/v0.1.0-beta.2/ScriptLatch-Community-0.1.0-beta.2-win-x64.zip)** · [SHA-256 校验清单](https://github.com/lia23nsc/ScriptLatch/releases/download/v0.1.0-beta.2/SHA256SUMS.txt) · [发布说明](https://github.com/lia23nsc/ScriptLatch/releases/tag/v0.1.0-beta.2)
 
-Windows x64 · v0.1.0-beta.2 预发布版 · 未做 Windows 代码签名 · [AGPL-3.0-only](LICENSE)
+Windows x64 · 上方下载为 v0.1.0-beta.2 · 未做 Windows 代码签名 · [AGPL-3.0-only](LICENSE)
+
+**当前源码为 v0.1.0-beta.3 开发版。** 下文的三种文件状态和交付前检查适用于新版本。使用 beta.2 时，未勾选文件会明文外置，请先移走不需要交付的文件。已有自托管服务需要在备份后更新管理台，单独更新桌面端不会改变远程页面。
 
 - **脚本作者**任选一个管理端包。安装 MSI，或完整解压 ZIP 后运行 `ScriptLatch Community.exe`。需要 .NET Framework 4.8 和 [Edge WebView2 运行时](https://developer.microsoft.com/zh-cn/microsoft-edge/webview2/)。管理端已包含 Node.js 和 Wrangler。
 - **收到授权包的客户**无需下载管理端。确认来源与激活地址后，运行作者发来的 EXE 并输入授权码。电脑需要 Windows x64、.NET Framework 4.8，以及脚本所需的解释器和依赖。
@@ -21,9 +23,9 @@ Windows x64 · v0.1.0-beta.2 预发布版 · 未做 Windows 代码签名 · [AGP
 
 想看到执行记录？用 [check-install.cmd](examples/installation/check-install.cmd) 作为入口打包。每次成功执行，EXE 旁的 `ScriptLatch-test-result.txt` 会多一行。用已消费的旧码重试，行数应保持不变。
 
-下图是一个更完整的打包示例。勾选的批处理和配置会封装进 EXE，15 GB 的测试文件和另一份资源留在外部。
+下图演示了一个工位配置工具。批处理和配置文件加密到 EXE，15 GB 的测试文件和说明文件外置，另外两项排除。
 
-![打包工作台中已勾选开始安装.bat 和 config.json，两个原厂资源保持外置](docs/preview.png)
+![打包工作台里分别有两个加密、外置和排除的文件](docs/preview.png)
 
 ## 选择授权方式
 
@@ -41,14 +43,17 @@ Windows x64 · v0.1.0-beta.2 预发布版 · 未做 Windows 代码签名 · [AGP
 - **已有服务**　打开「服务器设置 → 连接已有服务」，填入可信的 ScriptLatch HTTPS 管理台根地址，然后登录。
 - **第一次部署**　打开「服务器设置 → 免费部署」，在浏览器授权自己的 Cloudflare 账户。核对账户和套餐后点「一键部署」。向导会部署 Workers 和 D1，成功后回填服务地址。免费计划有额度限制，请先用测试码在客户所在网络完成一次激活和结果回传。
 
-在打包工作台选择文件夹，勾选要保护的文件并指定入口，再点击「打包并下载 EXE」。
+在打包工作台选择文件夹。用文件名或交付方式筛选文件，把入口脚本设为「加密」。
 
-| 项目内容 | 客户收到的文件 |
+| 交付方式 | 客户收到的内容 |
 | --- | --- |
-| 只有勾选的脚本和配置 | 生成的 EXE |
-| 还要用到外置资源 | 核对「明文交付清单」，选择「保存交付 ZIP」。让客户完整解压到本机可写的 NTFS 目录，保持原目录结构 |
+| 加密 | 脚本和配置封装进 EXE |
+| 外置 | 文件以明文保留在原相对路径中，也会写入外置清单和交付 ZIP |
+| 排除 | 文件不进入 EXE、外置清单或交付 ZIP，原文件留在自己的电脑上 |
 
-**未勾选的文件会以明文进入交付 ZIP。** 请先准备一个干净的交付目录，移走源码备份、密钥、日志和客户资料。超过 128 MiB 的交付 ZIP 需要支持本地文件写入的环境。如果保存失败，可在桌面版 Edge 或 Chrome 中操作，也可按清单手动整理。
+存在外置、排除或需核对的文件时，点击「检查并打包」逐组核对，确认后才生成 EXE。常见环境文件、密钥、日志和本地数据库默认排除。规则只检查路径，无法识别文件内容中的所有隐私。[查看默认规则](docs/activation.md)
+
+没有外置文件时，直接发 EXE。否则请按「明文交付清单」整理，或点击「保存交付 ZIP」。超过 128 MiB 的 ZIP 需要支持本地文件写入的环境。客户应完整解压到本机可写的 NTFS 目录，保持原目录结构。
 
 检查打包结果中的「客户激活地址」。授权码请单独发送，首次有效领取会绑定产品、包和设备。请勿把管理端、原始脚本、管理员令牌或部署目录发给客户。
 
@@ -84,6 +89,8 @@ npm run build:desktop
 | `npm run package:desktop` | 桌面构建后生成 MSI、便携 ZIP 及其 SHA-256，产物在 `artifacts`，两种包均附源码 |
 
 只需要[浏览器版](docs/quickstart.txt)时，执行 `npm run build`，再运行 `.\dist\ScriptLatch.exe`。使用 `npm run package` 生成浏览器版便携包。
+
+版本来自 `package.json`。MSI 的第三段使用补丁号乘以 100 加发布序号，beta.1 到 beta.98 依次使用 1 到 98，正式版使用 99。比如 `0.1.0-beta.3` 对应 MSI `0.1.3`，Windows 文件版本 `0.1.0.3`。应用界面和安装包文件名保留完整版本号。
 
 </details>
 

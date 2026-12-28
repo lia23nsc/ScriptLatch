@@ -69,7 +69,7 @@ $merge=Get-PinnedPackage 'ilrepack' '2.0.49' '95283640E04B443AB903EBB015999B812D
 New-BrandIcon
 $common=@('/nologo','/utf8output','/codepage:65001','/optimize+','/platform:x64','/target:winexe',
     '/win32icon:artifacts\App.ico','/resource:windows\Shell.xaml,Shell.xaml','/resource:artifacts\Mark.png,Mark.png',
-    '/reference:System.Xaml.dll',"/lib:$fx\WPF",'/reference:PresentationFramework.dll,PresentationCore.dll,WindowsBase.dll','windows\Shell.cs')
+    '/reference:System.Xaml.dll',"/lib:$fx\WPF",'/reference:PresentationFramework.dll,PresentationCore.dll,WindowsBase.dll','windows\Shell.cs','artifacts\Version.cs')
 & $compiler /out:dist\ScriptLatch.exe @common windows\Manager.cs
 if ($LASTEXITCODE) { throw 'Manager compile failed' }
 $dll=Join-Path $jose 'lib\net472\jose-jwt.dll'
@@ -90,7 +90,7 @@ if ($Desktop) {
         '/reference:Microsoft.Web.WebView2.Core.dll,Microsoft.Web.WebView2.Wpf.dll,System.Security.dll,System.Web.Extensions.dll',
         '/resource:artifacts\Mark.png,Mark.png','/resource:artifacts\toolkit.sha256,Cloudflare.sha256',
         '/reference:System.IO.Compression.dll,System.IO.Compression.FileSystem.dll','/resource:desktop\ServerWindow.xaml,Server.xaml',
-        'desktop\ServerWindow.cs','desktop\CommunitySettings.cs','desktop\CloudDeployment.cs',
+        'desktop\ServerWindow.cs','desktop\CommunitySettings.cs','desktop\CloudDeployment.cs','artifacts\Version.cs',
         '/resource:desktop\Window.xaml,Desktop.xaml','desktop\Desktop.cs','desktop\LocalService.cs','desktop\AdminLogin.cs')
     & $compiler /target:winexe '/out:dist\ScriptLatch Community.exe' @flags
     if ($LASTEXITCODE) { throw 'Desktop compile failed' }

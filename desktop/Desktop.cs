@@ -17,8 +17,6 @@ using Microsoft.Win32;
 [assembly:System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly:AssemblyTitle("ScriptLatch Community")]
 [assembly:AssemblyProduct("ScriptLatch Community")]
-[assembly:AssemblyVersion("0.1.0.2")]
-[assembly:AssemblyInformationalVersion("0.1.0-beta.2")]
 
 namespace ScriptLatch.Desktop
 {

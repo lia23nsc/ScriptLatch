@@ -91,15 +91,23 @@
                 </div>
               </div>
               <div hidden id="selection">
-                <div class="row"><strong id="folder-name"></strong><small id="summary"></small></div>
-                <input id="file-query" type="search" placeholder="查找文件" aria-label="查找文件">
+                <div class="row"><strong id="folder-name"></strong><small id="summary" aria-live="polite"></small></div>
+                <div class="row file-tools">
+                  <input id="file-query" type="search" placeholder="查找文件或目录" aria-label="查找文件">
+                  <select id="file-scope" aria-label="按交付方式筛选">
+                    <option value="">全部文件</option>
+                    <option value="encrypt">加密</option>
+                    <option value="external">外置</option>
+                    <option value="exclude">排除</option>
+                  </select>
+                </div>
                 <div id="file-list"></div>
                 <div class="row pager" id="files-pager"></div>
               </div>
             </div>
             <input id="source" type="file" multiple hidden>
             <input id="tree" type="file" multiple webkitdirectory hidden>
-            <div class="hint"><i data-lucide="shield-check"></i><div><strong>文件在本地加密</strong><p id="folder-tip"></p></div></div>
+            <div class="hint"><i data-lucide="shield-check"></i><div><strong id="folder-title">文件在本地加密</strong><p id="folder-tip"></p></div></div>
           </section>
           <section class="card settings">
             <h2><i data-lucide="settings-2"></i>打包设置</h2>
@@ -121,7 +129,7 @@
             </fieldset>
             <div class="spacer"></div>
             <div class="row output"><span id="filename">等待选择文件</span><span id="size"></span></div>
-            <button class="btn primary wide" id="build" disabled><i data-lucide="download"></i>打包并下载 EXE</button>
+            <button class="btn primary wide" id="build" disabled><i data-lucide="download"></i><span id="build-label">打包并下载 EXE</span></button>
             <p class="error" role="alert" id="pack-error"></p>
           </section>
         </div>
@@ -141,7 +149,7 @@
       <section id="history" class="card list" hidden></section>
     </main>
     <footer class="frame row">
-      <span>ScriptLatch Community <b>0.1.0 beta 2</b></span>
+      <span>ScriptLatch Community <b>__SCRIPTLATCH_VERSION__</b></span>
       <div class="actions">
         <a href="/LICENSE.txt" target="_blank" rel="noopener">AGPL-3.0</a>
         <a href="/THIRD_PARTY.txt" target="_blank" rel="noopener">第三方许可</a>

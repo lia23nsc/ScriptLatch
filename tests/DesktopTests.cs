@@ -317,10 +317,14 @@ namespace ScriptLatch.Desktop
                 const dataTransfer=new DataTransfer();
                 dataTransfer.items.add(new File(['@echo off\r\nexit /b 0\r\n'],'entry.cmd'));
                 dataTransfer.items.add(new File(['media'],'resource.txt'));
+                dataTransfer.items.add(new File(['excluded-test-canary'],'secrets.json'));
                 document.getElementById('empty').dispatchEvent(new DragEvent('drop',{dataTransfer}));
             })()");
             await Wait(async()=>await Local("document.getElementById('entry').value==='entry.cmd'")=="true","Drop");
-            await Save("build",".exe");
+            await Local("document.getElementById('build').click()");
+            Require(await Local("document.getElementById('check-exclude').textContent.includes('secrets.json')")=="true","Preflight exclusions");
+            Require(await Local("!document.getElementById('check-external').textContent.includes('secrets.json')")=="true","No excluded files in external list");
+            await Save("make-exe",".exe");
             await Save("manifest",".txt");
             Require(File.ReadAllText(output)=="resource.txt","External resource list");
             await Save("zip",".zip");

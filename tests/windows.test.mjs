@@ -6,8 +6,8 @@ import {pack} from '../web/pack.mjs'
 import {start,workspace,until,run} from './support.mjs'
 
 const launcher=readFileSync('dist/public/launcher.bin')
-const sample=(path,text)=>({path,protect:true,file:new Blob([text])})
-const required=(path,size)=>({path,protect:false,file:{size,arrayBuffer(){throw Error('external files must not be read')}}})
+const sample=(path,text)=>({path,action:'encrypt',file:new Blob([text])})
+const required=(path,size)=>({path,action:'external',file:{size,arrayBuffer(){throw Error('external files must not be read')}}})
 async function prepare(t,files,mode='once') {
   const server=await start()
   t.after(()=>server.stop())
@@ -31,6 +31,16 @@ test('Windows EXE: the demo CMD leaves one receipt for a single successful insta
   assert.match(first.trim(),/^ScriptLatch OK - .+$/)
   assert.equal((await run(file,code)).exit,1)
   assert.equal(readFileSync(result,'utf8'),first)
+})
+
+test('Windows EXE: excluded script and config are neither required nor extracted',async t=>{
+  const files=[sample('start.cmd','@echo off\r\nif exist "%~dp0private.cmd" exit /b 21\r\nif exist "%~dp0secrets.json" exit /b 22\r\nexit /b 0\r\n'),
+    sample('helper.cmd','@exit /b 0\r\n'),
+    ...['private.cmd','secrets.json'].map(path=>({path,action:'exclude',get file(){throw Error('excluded file opened')}}))]
+  const {file,code,state}=await prepare(t,files)
+  const result=await run(file,code)
+  assert.equal(result.exit,0,result.output)
+  assert.equal(await state(),'done')
 })
 
 test('Windows EXE: an incomplete transfer stops before activation',async t=>{

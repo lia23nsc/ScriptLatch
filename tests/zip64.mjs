@@ -35,7 +35,8 @@ try {
     {strategy:{highWaterMark:2}})}
   await delivery({filename:'example.exe',output:new Blob(['example']),writable,
     progress:n=>{assert.ok(n>=last && n<=1);last=n},
-    files:[{path:'media/large.bin',file},{path:'after.txt',file:new Blob(['done'])}]})
+    files:[{path:'media/large.bin',action:'external',file},{path:'after.txt',action:'external',file:new Blob(['done'])},
+      {path:'private.db',action:'exclude',get file(){throw Error('read excluded file')}}]})
 } finally {closeSync(fd)}
 assert.ok(closed && offset>size && offset<size+4096)
 assert.equal(statSync(archive).size,offset)

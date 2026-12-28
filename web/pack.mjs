@@ -4,6 +4,33 @@ import {BlobReader,Uint8ArrayWriter,ZipWriter,BlobWriter} from '@zip.js/zip.js/l
 export const isEntry = path => /\.(py|ps1|bat|cmd)$/i.test(path)
 export const isScript = path => isEntry(path) || /\.(pyw|psm1|psd1)$/i.test(path)
 export const maxBytes = 16 * 1024 * 1024
+// The same defaults apply to the file picker, folder picker and drag-and-drop.
+const privateFolder=/(^|\/)(\.git|\.svn|\.hg|\.ssh|\.aws|\.wrangler|\.netlify|\.vscode|\.idea|__pycache__)(\/|$)/i
+const privateFile=/(^|\/)(\.env|\.envrc|\.dev\.vars|\.npmrc|\.pypirc|\.gitconfig|\.gitignore|secrets\.json|credentials\.json|id_rsa|id_ed25519)(\.|$)|\.(pfx|pem|key|p12|pyc|log|bak|lic|(?:db|sqlite3?)(?:-shm|-wal|-journal)?)$/i
+export function defaultAction(path) {
+  if (privateFolder.test(path) || privateFile.test(path)) return 'exclude'
+  return isScript(path)?'encrypt':'external'
+}
+
+export function planFiles(files) {
+  const plan={encrypt:[],external:[],exclude:[],review:[],protectedBytes:0,externalBytes:0}
+  for(const f of files) {
+    if (f.action==='exclude') {
+      plan.exclude.push(f)
+      continue
+    }
+    if (f.action==='encrypt') {
+      plan.encrypt.push(f)
+      plan.protectedBytes+=f.file.size
+    } else if (f.action==='external') {
+      plan.external.push(f)
+      plan.externalBytes+=f.file.size
+    } else throw Error('请选择加密、外置或排除')
+    if(f.privateRoot || defaultAction(f.path)==='exclude' || (f.action==='external' && isScript(f.path))) plan.review.push(f)
+  }
+  return plan
+}
+
 export function safePath(path) {
   return path.length <= 180 && !/[\0-\x1f<>:"\\|?*\u202a-\u202e\u2066-\u2069]/.test(path) &&
     path.split('/').every(p => p && !/[. ]$/.test(p) && !/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(p) &&
@@ -11,29 +38,27 @@ export function safePath(path) {
 }
 
 export function validate(files,entry) {
-  const selected=files.filter(f=>f.protect)
-  if (!isEntry(entry) || !selected.some(f=>f.path===entry)) throw Error('请选择要保护的入口脚本')
-  if (files.length>10000 || selected.length>512) throw Error('最多 10000 个文件，其中可保护 512 个')
-  if (selected.reduce((n,f)=>n+f.file.size,0)>maxBytes) throw Error('保护内容合计不能超过 16 MB，安装资源请保留在外部')
+  const plan=planFiles(files)
+  if (!isEntry(entry) || !plan.encrypt.some(f=>f.path===entry)) throw Error('请选择要加密的入口脚本')
+  if (files.length>10000 || plan.encrypt.length>512) throw Error('最多 10000 个文件，其中可加密 512 个')
+  if (plan.protectedBytes>maxBytes) throw Error('加密内容合计不能超过 16 MB，安装资源请保留在外部')
   const paths=new Set()
-  for (const {path} of files) {
+  for (const {path} of [...plan.encrypt,...plan.external]) {
     if (!safePath(path)) throw Error('Windows 不支持此路径或路径过长：'+path)
     const folded=path.toLowerCase()
     if (paths.has(folded)) throw Error('文件重名：'+path)
     paths.add(folded)
   }
+  return plan
 }
 
 // No File object or archive leaves the browser. Only the chosen product ID goes to the API.
 export async function pack({files,entry,server,launcher,register}) {
-  validate(files,entry)
+  const {encrypt,external}=validate(files,entry)
   if (launcher[0]!==77 || launcher[1]!==90) throw Error('启动器模板损坏，请重新构建')
   const archive=new ZipWriter(new Uint8ArrayWriter(),{useWebWorkers:false})
-  const assets=[]
-  for (const {path,file,protect} of files) {
-    if (protect) await archive.add(path,new BlobReader(file))
-    else assets.push({path,size:file.size})
-  }
+  const assets=external.map(({path,file})=>({path,size:file.size}))
+  for (const {path,file} of encrypt) await archive.add(path,new BlobReader(file))
   const zip=await archive.close()
   const {product,build,key,publicKey,activationOrigin}=await register()
   const sl={v:1,product:product.id,name:product.name,mode:product.mode,build,server:activationOrigin??server,publicKey,entry,assets}
@@ -49,8 +74,9 @@ export async function pack({files,entry,server,launcher,register}) {
 }
 
 export async function delivery({filename,output,files,writable,progress,signal}) {
-  const entries=[{file:output,path:filename},...files.filter(f=>!f.protect)]
-  const total=entries.reduce((sum,f)=>sum+f.file.size,0)
+  const {external,externalBytes}=planFiles(files)
+  const entries=[{file:output,path:filename},...external]
+  const total=output.size+externalBytes
   if (!writable && total>128*1024**2) throw Error('大包需要使用支持本地文件写入的桌面版 Edge 或 Chrome')
   const zip=new ZipWriter(writable || new BlobWriter('application/zip'),{
     useWebWorkers:false,level:0,zip64:total>=0xff000000,signal

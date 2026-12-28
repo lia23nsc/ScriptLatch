@@ -5,6 +5,21 @@ import {join,resolve} from 'node:path'
 import {workspace} from './support.mjs'
 import {accountPlans,deployAccount,deploymentOrigin,isolatedEnv,signInUrl} from '../tools/community-cloud.mjs'
 import {staticFiles,workerProject} from '../tools/cloud-core.mjs'
+import {windowsVersion} from '../tools/version.mjs'
+
+test('Windows versions distinguish beta upgrades and place stable builds last',()=>{
+  assert.deepEqual(windowsVersion('0.1.0-beta.3'),{msi:'0.1.3',assembly:'0.1.0.3'})
+  const releases=['0.1.0-beta.3','0.1.0-beta.4','0.1.0-beta.98','0.1.0','0.1.1-beta.1','0.1.1','0.2.0-beta.1']
+  const rank=v=>v.split('.').reduce((n,field)=>n*65536+Number(field),0)
+  let prev=rank('0.1.0') // the already published beta.2 MSI
+  for(const v of releases) {
+    const next=rank(windowsVersion(v).msi)
+    assert.ok(next>prev,v)
+    prev=next
+  }
+  for(const v of ['0.1.0-beta.0','0.1.0-beta.99','0.1.0-rc.1','1.2.655','256.0.0','0.256.0','0.1.0-beta.03'])
+    assert.throws(()=>windowsVersion(v),/Windows/)
+})
 
 const id='a'.repeat(32),other='b'.repeat(32)
 const identity={loggedIn:true,accounts:[{id,name:'Example'},{id:other,name:'Other'}]}

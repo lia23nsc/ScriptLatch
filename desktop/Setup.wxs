@@ -1,9 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <?define CommunityUpgradeCode="51AE3912-886B-4FBB-8755-B383305382A7" ?>
   <Product Id="*" Name="ScriptLatch Community" Language="1033" Version="$(var.ProductVersion)"
-           Manufacturer="ScriptLatch" UpgradeCode="51AE3912-886B-4FBB-8755-B383305382A7">
+           Manufacturer="ScriptLatch" UpgradeCode="$(var.CommunityUpgradeCode)">
     <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" InstallPrivileges="limited" />
-    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of ScriptLatch Community is already installed." />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of ScriptLatch Community is already installed." />
+    <!-- A rebuild has a new ProductCode but must not share the installation folder
+         with another build of the same version. Allow repair of the original MSI. -->
+    <Upgrade Id="$(var.CommunityUpgradeCode)">
+      <UpgradeVersion Minimum="$(var.ProductVersion)" IncludeMinimum="yes"
+                      Maximum="$(var.ProductVersion)" IncludeMaximum="yes"
+                      OnlyDetect="yes" Property="COMMUNITY_SAME_VERSION" />
+    </Upgrade>
+    <Condition Message="This version of ScriptLatch Community is already installed. Use the original installer for repairs.">Installed OR NOT COMMUNITY_SAME_VERSION</Condition>
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
     <Icon Id="ScriptLatch.ico" SourceFile="artifacts\App.ico" />
     <Property Id="ARPPRODUCTICON" Value="ScriptLatch.ico" />

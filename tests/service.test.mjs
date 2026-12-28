@@ -46,10 +46,15 @@ if(!process.env.SL_TEST_ORIGIN) test('only server configuration selects the acti
       const product=await backend.admin('product',{name:uuid(),mode})
       const launcher=readFileSync('dist/public/launcher.bin')
       const entry='test.cmd'
-      const output=await pack({server:backend.origin,launcher,entry,files:[{path:entry,protect:true,file:new Blob(['exit /b 0'])}],
+      const output=await pack({server:backend.origin,launcher,entry,files:[
+        {path:entry,action:'encrypt',file:new Blob(['exit /b 0'])},
+        {path:'media/x.dat',action:'external',file:{size:25}},
+        {path:'private/.env',action:'exclude',get file(){throw Error('excluded file opened')}}],
         register:()=>backend.admin('build',{product:product.id,activationOrigin:'https://ignored.example'})})
       const {sl}=decodeProtectedHeader(await output.slice(launcher.length,-44).text())
       assert.equal(sl.server,expected)
+      assert.deepEqual(sl.assets,[{path:'media/x.dat',size:25}])
+      assert.ok(!JSON.stringify(sl).includes('private/.env'))
       assert.equal(sl.mode,mode)
     }
   }
@@ -67,7 +72,7 @@ else test('Windows launcher works against local Workers + D1 and consumes one ac
   const root=workspace('worker')
   const entry='example.cmd'
   const file=new Blob(['@echo off\r\necho OK>>"%SCRIPTLATCH_ROOT%\\out.txt"\r\nexit /b 0\r\n'])
-  const blob=await pack({files:[{path:entry,file,protect:true}],entry,server,launcher,register:()=>install})
+  const blob=await pack({files:[{path:entry,file,action:'encrypt'}],entry,server,launcher,register:()=>install})
   const exe=join(root,'worker.exe')
   writeFileSync(exe,new Uint8Array(await blob.arrayBuffer()))
   const key=await code(install)

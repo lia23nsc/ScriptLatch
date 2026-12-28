@@ -1,7 +1,7 @@
 import {createIcons,Package,KeyRound,ClipboardCheck,History,CircleHelp,LogOut,Plus,RefreshCw,
   Files,FlaskConical,RotateCcw,FileCode2,FolderOpen,ShieldCheck,Settings2,PackageCheck,
   Monitor,Download,ArrowUpRight,Search,X,File as FileIcon,ArrowRight,Copy,CheckCheck,Clock3} from 'lucide'
-import {isEntry,isScript,pack,validate,delivery} from './pack.mjs'
+import {isEntry,isScript,defaultAction,planFiles,pack,validate,delivery} from './pack.mjs'
 
 const $=id=>document.getElementById(id)
 const all=s=>Array.from(document.querySelectorAll(s))
@@ -139,11 +139,28 @@ async function refresh() {
 $('refresh').onclick=refresh
 
 // File picking and packaging. Browser File objects stay on this device.
+const actions={encrypt:'加密',external:'外置',exclude:'排除'}
+const needsCheck=plan=>!!(plan.external.length || plan.exclude.length || plan.review.length)
 function setFiles(items,name) {
+  if (busy) return
+  if (items.length>10000) return error('pack-error','项目超过 10000 个文件，请单独选择交付文件')
   if(existing) setExisting(false)
-  files=items.sort((a,b)=>Number(b.protect)-Number(a.protect)||a.path.localeCompare(b.path,'zh-CN'))
+  // Folder pickers strip the root directory from every path, including .ssh and .git.
+  const privateRoot=!!name && defaultAction(name)==='exclude'
+  for (const f of items) {
+    f.privateRoot=privateRoot
+    f.action=privateRoot?'exclude':defaultAction(f.path)
+  }
+  const order=Object.keys(actions)
+  files=items.sort((a,b)=>order.indexOf(a.action)-order.indexOf(b.action)||a.path.localeCompare(b.path,'zh-CN'))
+  // An individually selected private file must never supply the default product name.
+  if (!name || privateRoot) {
+    const entries=files.filter(f=>f.action==='encrypt' && isEntry(f.path))
+    name=entries.length===1?entries[0].file.name:'未命名项目'
+  }
   $('folder-name').textContent=name
   $('file-query').value=''
+  $('file-scope').value=''
   filePage=0
   for (const id of ['sample','empty']) $(id).hidden=!!files.length
   for (const id of ['clear','selection']) $(id).hidden=!files.length
@@ -151,15 +168,15 @@ function setFiles(items,name) {
   $('entry').replaceChildren()
   drawFiles()
   updatePack()
-  error('pack-error',files.length && !files.some(f=>isEntry(f.path))?'没有找到支持的入口脚本':'')
+  if(files.length && !files.some(f=>isEntry(f.path))) error('pack-error','没有找到支持的入口脚本')
 }
 function fromPick(list,folder) {
   const items=Array.from(list)
   if(!items.length) return
-  const title=folder?items[0].webkitRelativePath.split('/')[0]:items[0].name
+  const title=folder?items[0].webkitRelativePath.split('/')[0]:null
   setFiles(items.map(file=>{
     const path=folder?file.webkitRelativePath.split('/').slice(1).join('/'):file.name
-    return {file,path,protect:isScript(path)}
+    return {file,path}
   }),title)
 }
 for (const [button,id] of [['files','source'],['folder','tree']]) {
@@ -172,14 +189,14 @@ for (const [button,id] of [['files','source'],['folder','tree']]) {
 $('clear').onclick=()=>{if(!busy)setFiles([],'')}
 $('sample').onclick=()=>{
   const file=new File(['@echo off\r\necho ScriptLatch demo completed.\r\nexit /b 0\r\n'],'demo.cmd')
-  setFiles([{path:file.name,file,protect:true}],'示例工具')
+  setFiles([{path:file.name,file}],'示例工具')
 }
 async function unpackDrop(entry,prefix,items) {
   if (items.length>10000) throw Error('项目超过 10000 个文件，请单独选择脚本')
   if (entry.isFile) {
     const file=await new Promise((ok,no)=>entry.file(ok,no))
     const path=prefix+file.name
-    items.push({file,path,protect:isScript(path)})
+    items.push({file,path})
   } else if(entry.isDirectory) {
     const reader=entry.createReader()
     while (true) {
@@ -206,7 +223,7 @@ $('empty').ondrop=async e=>{
       for (const f of items) f.path=f.path.slice(roots[0].name.length+1)
     }
     if(!items.length) throw Error('目录中没有文件')
-    setFiles(items,roots[0].name)
+    setFiles(items,roots.length===1 && roots[0].isDirectory?roots[0].name:null)
   } catch(err) {error('pack-error',err.message)}
 }
 function pager(node,index,more,change) {
@@ -220,17 +237,23 @@ function pager(node,index,more,change) {
 }
 function drawFiles() {
   const filter=$('file-query').value.trim().toLowerCase()
-  const shown=files.map((f,i)=>({...f,i})).filter(f=>f.path.toLowerCase().includes(filter))
+  const scope=$('file-scope').value
+  const shown=files.map((f,i)=>({...f,i})).filter(f=>(!scope || scope===f.action) && f.path.toLowerCase().includes(filter))
+  filePage=Math.min(filePage,Math.max(0,Math.ceil(shown.length/60)-1))
   $('file-list').innerHTML=shown.slice(filePage*60,(filePage+1)*60).map(f=>
-    '<label class="file"><input type="checkbox" value="'+f.i+'" '+(f.protect?'checked':'')+
-    '>'+icon(isScript(f.path)?'file-code-2':'file')+'<span>'+escape(f.path)+'</span><small>'+size(f.file.size)+'</small></label>').join('')||'<p>没有符合条件的文件</p>'
+    '<label class="file">'+icon(isScript(f.path)?'file-code-2':'file')+
+    '<span>'+escape(f.path)+'</span><small>'+size(f.file.size)+'</small>'+
+    '<select data-index="'+f.i+'" aria-label="'+escape(f.path)+' 的交付方式">'+
+    Object.entries(actions).map(([key,title])=>'<option value="'+key+'"'+(key===f.action?' selected':'')+'>'+title+'</option>').join('')+
+    '</select></label>').join('')||'<p>没有符合条件的文件</p>'
   $('file-list').scrollTop=0
   pager($('files-pager'),filePage,shown.length>(filePage+1)*60,i=>{filePage=i;drawFiles()})
   paint()
 }
-$('file-query').oninput=()=>{filePage=0;drawFiles()}
+$('file-query').oninput=$('file-scope').onchange=()=>{filePage=0;drawFiles()}
 $('file-list').onchange=e=>{
-  files[Number(e.target.value)].protect=e.target.checked
+  files[Number(e.target.dataset.index)].action=e.target.value
+  if ($('file-scope').value) drawFiles()
   updatePack()
 }
 function outputName() {
@@ -238,18 +261,19 @@ function outputName() {
   let filename=(name||'').replace(/[<>:"/\\|?*]/g,'_').replace(/[. ]+$/g,'').replace(/\.exe$/i,'')
   if(!filename) return ''
   if (/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(filename)) filename+='-启动'
-  while (files.some(f=>!f.protect && f.path.toLowerCase()===filename.toLowerCase()+'.exe')) filename+='-启动'
+  while (files.some(f=>f.action==='external' && f.path.toLowerCase()===filename.toLowerCase()+'.exe')) filename+='-启动'
   return filename+'.exe'
 }
 function updatePack() {
   const entry=$('entry').value
-  const selected=files.filter(f=>f.protect)
-  const bytes=selected.reduce((sum,f)=>sum+f.file.size,0)
-  $('summary').textContent='保护 '+selected.length+' 项 · 外置 '+(files.length-selected.length)+' 项'
-  $('folder-tip').textContent=selected.length>1?
-    '多个文件在临时项目目录中运行。持久输出请写入 SCRIPTLATCH_ROOT。未勾选的文件明文外置。':
-    '仅勾选的文件会封装进 EXE，其他资源保留在外部，按原目录一起交付。'
-  const entries=selected.filter(f=>isEntry(f.path)).map(f=>f.path)
+  const plan=planFiles(files)
+  $('summary').textContent=Object.keys(actions).map(key=>actions[key]+' '+plan[key].length+' 项').join(' · ')
+  $('folder-title').textContent=plan.review.length?'有 '+plan.review.length+' 项需要核对':'文件在本地加密'
+  $('folder-title').classList.toggle('error',!!plan.review.length)
+  $('folder-tip').textContent=plan.review.length?'交付内容包含外置脚本或可能含隐私的文件。请确认用途，或改为排除。':
+    (plan.exclude.length?'已排除的文件不会进入 EXE、外置清单或 ZIP。':'加密文件封装进 EXE，外置文件以明文交付。')+
+    (plan.encrypt.length>1?' 持久输出请写入 SCRIPTLATCH_ROOT。':'')
+  const entries=plan.encrypt.filter(f=>isEntry(f.path)).map(f=>f.path)
   $('entry').replaceChildren(...entries.map(path=>new Option(path,path)))
   if (!entries.length) $('entry').add(new Option('请先选择脚本',''))
   if (entries.length>1) {
@@ -262,9 +286,10 @@ function updatePack() {
   $('mode-tip').textContent=mode()==='once'?'成功后原码失效，安装失败可在原机重试':'首次联网激活，当前 Windows 用户可反复离线运行'
   const filename=outputName()
   $('filename').textContent=filename||'等待选择文件'
-  $('size').textContent=files.length?'保护内容 '+size(bytes):''
+  $('size').textContent=files.length?'加密 '+size(plan.protectedBytes):''
   $('build').disabled=busy || !filename || !$('entry').value
-  error('pack-error','')
+  if (!busy) $('build-label').textContent=needsCheck(plan)?'检查并打包':'打包并下载 EXE'
+  error('pack-error',files.length && !entries.length?'请把入口脚本设为「加密」':'')
 }
 function setExisting(enabled) {
   existing=enabled
@@ -286,56 +311,89 @@ function download(blob,name) {
   link.click()
   setTimeout(()=>URL.revokeObjectURL(url),60000)
 }
-$('build').onclick=async ()=>{
+$('build').onclick=()=>{
   if (busy) return
-  const filename=outputName()
+  // Keep all outputs tied to the selection the author reviewed, including delayed ZIP saves.
+  const job={files:files.map(f=>({...f})),entry:$('entry').value,filename:outputName(),
+    product:existing?$('product').value:null,name:$('name').value.trim(),mode:mode()}
+  try {
+    const plan=validate(job.files,job.entry)
+    if (!needsCheck(plan)) return buildPackage(job,plan)
+    const needsReview=plan.review.length>0
+    const group=(key,title,bytes)=>'<details class="check-group" id="check-'+key+'"'+
+      (key==='external' && plan.external.length?' open':'')+'><summary>'+title+' · '+plan[key].length+
+      ' 项'+(bytes===undefined?'':' · '+size(bytes))+'</summary><div class="paths"></div></details>'
+    modal('交付前检查','<h3>'+escape(job.filename)+'</h3>'+
+      '<p>'+labels[job.mode]+' · 入口 '+escape(job.entry)+'</p>'+
+      (local?'<div class="note">仅供本机测试。异地交付前请在自己的服务器重新打包。</div>':'')+
+      '<div class="check-groups">'+group('encrypt','加密到 EXE',plan.protectedBytes)+
+      (plan.external.length?group('external','明文外置',plan.externalBytes):'')+
+      (plan.exclude.length?group('exclude','排除，不交付'):'')+'</div>'+
+      (plan.external.length?'<p>保存交付 ZIP 需要容纳全部外置文件、EXE 和归档开销。外置文件不压缩。</p>':'')+
+      (needsReview?'<div class="review"><strong>以下文件可能包含源码或隐私信息</strong><div id="review-files" class="paths"></div>'+
+        '<label class="confirm"><input id="confirmed" type="checkbox">已核对交付方式，确认可以发送这些文件</label></div>':'')+
+      '<div class="actions"><button class="text" id="edit-files">返回调整</button>'+
+      '<button class="btn primary" id="make-exe">确认并生成 EXE</button></div>')
+    for(const key of Object.keys(actions)) {
+      if(plan[key].length) $('check-'+key).lastChild.textContent=plan[key].map(f=>f.path).join('\n')
+    }
+    $('edit-files').onclick=close
+    const confirm=$('make-exe')
+    if (needsReview) {
+      $('review-files').textContent=plan.review.map(f=>(f.action==='external'?'明文外置':'加密')+' · '+f.path).join('\n')
+      confirm.disabled=true
+      $('confirmed').onchange=()=>{confirm.disabled=!$('confirmed').checked}
+    }
+    confirm.onclick=()=>{
+      if (busy || confirm.disabled) return
+      confirm.disabled=true
+      close()
+      buildPackage(job,plan)
+    }
+  } catch(err) {error('pack-error',err.message)}
+}
+async function buildPackage(job,plan) {
+  const {filename,entry}=job
+  const rest=plan.external
   let issueFor
   try {
-    validate(files,$('entry').value)
     busy=true
+    error('pack-error','')
     $('pack').inert=true
-    $('build').textContent='正在本地加密…'
+    $('build-label').textContent='正在本地加密…'
     const response=await fetch('/launcher.bin')
     if(!response.ok) throw Error('无法读取启动器模板')
     const launcher=new Uint8Array(await response.arrayBuffer())
-    if (!existing) {
-      const created=await admin('product',{name:$('name').value.trim(),mode:mode()})
+    if (!job.product) {
+      const created=await admin('product',{name:job.name,mode:job.mode})
       data.products.unshift(created)
       $('product').innerHTML=options(data.products)
       $('existing').hidden=false
+      job.product=created.id
       setExisting(true)
     }
-    issueFor=$('product').value
+    issueFor=job.product
     let activation=location.origin
-    const output=await pack({files,entry:$('entry').value,server:location.origin,launcher,
+    const output=await pack({files:job.files,entry,server:location.origin,launcher,
       register:async ()=>{
         const registration=await admin('build',{product:issueFor})
         activation=registration.activationOrigin??location.origin
         return registration
       }})
     download(output,filename)
-    const rest=files.filter(f=>!f.protect)
     modal('EXE 已生成','<h3>'+escape(filename)+' · '+size(output.size)+'</h3><p>已请求浏览器下载，请在下载列表中确认。</p>'+
       '<p>客户激活地址 <span class="mono">'+escape(activation)+'</span></p>'+
+      (plan.exclude.length?'<p>已排除 '+plan.exclude.length+' 项，不会进入交付文件。</p>':'')+
       (rest.length?'<p>保留 '+rest.length+' 个外置文件的相对路径，与 EXE 一起交付。不要附上已保护的原始脚本。</p>':'<p>交付时只需提供生成的 EXE，并单独发送授权码。目标电脑需有对应解释器。</p>')+
       (local?'<div class="note">仅限本机激活。异地使用前请部署服务并在云端重新打包。</div>':'')+
       (rest.length?'<details id="external"><summary>查看明文交付清单 · '+rest.length+' 项</summary><div id="external-list"></div></details>'+
-        '<p id="zip-tip"></p><button class="btn wide" id="zip">保存交付 ZIP · '+size(output.size+rest.reduce((s,f)=>s+f.file.size,0))+'</button>':'')+
+        '<p id="zip-tip">ZIP 包含生成的 EXE 和清单中的全部明文文件。</p><button class="btn wide" id="zip">保存交付 ZIP · 约 '+size(output.size+plan.externalBytes)+'</button>':'')+
       '<div class="actions">'+(rest.length?'<button class="text" id="manifest">下载外置清单</button>':'')+
       '<button class="btn primary" id="for-product">生成该产品授权码'+icon('arrow-right')+'</button></div>')
     if(rest.length) {
       $('manifest').onclick=()=>download(new Blob(['\ufeff'+rest.map(f=>f.path).join('\r\n')],{type:'text/plain'}),'外置文件清单.txt')
-      const sensitive=rest.filter(f=>isScript(f.path) || /(^|\/)(\.git|\.env|\.dev\.vars|secrets\.json|__pycache__)([./]|$)|\.(pfx|pem|key|p12|pyc)$/i.test(f.path))
       $('external-list').textContent=rest.map(f=>f.path).join('\n')
-      $('zip-tip').textContent='ZIP 包含生成的 EXE 和上面列出的全部明文文件。请先核对，避免误发私密文件。'
-      if (sensitive.length) {
-        $('zip-tip').className='error'
-        $('zip-tip').textContent='有 '+sensitive.length+' 个外置文件可能包含源码或密钥，如 '+sensitive[0].path
-        $('zip-tip').insertAdjacentHTML('afterend','<label class="confirm"><input id="confirmed" type="checkbox">确认这些文件可以明文交付</label>')
-        $('zip').disabled=true
-        $('confirmed').onchange=()=>{ $('zip').disabled=!$('confirmed').checked }
-      }
-      bind('zip',()=>saveZip(filename,output,files))
+      bind('zip',()=>saveZip(filename,output,plan))
     }
     $('for-product').onclick=()=>issue(issueFor)
     refresh()
@@ -343,15 +401,14 @@ $('build').onclick=async ()=>{
   finally {
     busy=false
     $('pack').inert=false
-    $('build').innerHTML=icon('download')+'打包并下载 EXE'
-    $('build').disabled=false
-    paint()
+    $('build-label').textContent=needsCheck(plan)?'检查并打包':'打包并下载 EXE'
+    $('build').disabled=!outputName() || !$('entry').value
   }
 }
 
-async function saveZip(filename,output,snapshot) {
+async function saveZip(filename,output,plan) {
   const suggestedName=filename.slice(0,-4)+'-交付.zip'
-  const total=output.size+snapshot.filter(f=>!f.protect).reduce((n,f)=>n+f.file.size,0)
+  const total=output.size+plan.externalBytes
   const cancel=new AbortController()
   writing=cancel
   $('for-product').disabled=$('manifest').disabled=true
@@ -369,7 +426,7 @@ async function saveZip(filename,output,snapshot) {
       if (current!==percent) $('zip').textContent='本地写入 '+current+'% · 点右上角取消'
       percent=current
     }
-    const blob=await delivery({filename,output,files:snapshot,writable,progress,signal:cancel.signal})
+    const blob=await delivery({filename,output,files:plan.external,writable,progress,signal:cancel.signal})
     if(!writable) download(blob,suggestedName)
     $('zip').textContent=writable?'ZIP 已保存':'ZIP 已生成，请确认下载'
   } catch(err) {
@@ -494,7 +551,8 @@ function serverInfo() {
 $('server').textContent=local?'本机版':'自托管'
 $('server').onclick=$('deploy').onclick=serverInfo
 $('local-tip').hidden=!local
-$('help').onclick=()=>modal('如何交付','<ol><li>选择项目文件夹并勾选要保护的文件，合计最多 16 MB。保留目录结构，指定一个 .py、.ps1、.bat 或 .cmd 入口。</li>'+
+$('help').onclick=()=>modal('如何交付','<ol><li>将脚本设为「加密」，合计最多 16 MB。指定一个 .py、.ps1、.bat 或 .cmd 入口。原厂资源可「外置」，不发送的内容请「排除」。</li>'+
+  '<li>常见环境文件、密钥和日志默认排除。规则只检查路径，无法识别所有隐私。打包前请核对明文文件和排除项。</li>'+
   '<li>生成 EXE 后，可核对明文清单并保存交付 ZIP，也可以手动搭配原目录中的外置资源。客户需完整解压并装好对应解释器及依赖。</li>'+
   '<li>生成授权码，包和授权码分开发送。请勿发送管理员令牌、服务数据和原始脚本。</li>'+
   '<li>一次安装以入口返回 0 为成功。脚本执行时会有临时明文，不适合存放密码或长期密钥。</li></ol>'+

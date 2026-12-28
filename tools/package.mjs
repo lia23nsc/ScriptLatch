@@ -6,9 +6,19 @@ import {join} from 'node:path'
 import {createHash} from 'node:crypto'
 import {ZipWriter,Uint8ArrayReader,Uint8ArrayWriter} from '@zip.js/zip.js/lib/zip-core.js'
 import {bundleRuntime} from './runtime.mjs'
+import {windowsVersion} from './version.mjs'
 
 const desktop=process.argv.includes('--desktop')
 const {version}=JSON.parse(readFileSync('package.json','utf8'))
+const {msi,assembly}=windowsVersion(version)
+if(!readFileSync('dist/public/index.html','utf8').includes('<b>'+version+'</b>'))
+  throw Error('管理台版本不匹配，请重新构建')
+const files=[desktop?'ScriptLatch Community.exe':'ScriptLatch.exe','public/launcher.bin']
+const versions=execFileSync('powershell.exe',['-NoProfile','-Command',
+  "Get-Item -LiteralPath "+files.map(f=>"'dist/"+f+"'").join(',')+" | ForEach-Object { $_.VersionInfo.FileVersion }"],
+  {encoding:'utf8'}).trim().split(/\r?\n/)
+if(versions.length!==files.length || versions.some(v=>v!==assembly))
+  throw Error('Windows 程序版本不匹配，请重新构建')
 const name=(desktop?'ScriptLatch-Community-':'ScriptLatch-Community-Browser-')+version+'-win-x64'
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex')
 bundleRuntime()
@@ -27,7 +37,7 @@ for (const [directory,files] of Object.entries({
   server:'activation.mjs api.mjs crypto.mjs keys.mjs local.mjs schema.sql worker.mjs',
   windows:'Device.cs Manager.cs Package.cs Runner.cs Scripts.cs Session.cs Shell.cs Shell.xaml',
   web:'app.mjs index.html mark.svg pack.mjs style.css',
-  tools:'build.mjs cloud.mjs cloud-core.mjs community-cloud.mjs deploy-desktop.mjs gateway.mjs toolkit.mjs windows.ps1 package.mjs runtime.mjs test-desktop.mjs',
+  tools:'build.mjs cloud.mjs cloud-core.mjs community-cloud.mjs deploy-desktop.mjs gateway.mjs toolkit.mjs windows.ps1 package.mjs runtime.mjs test-desktop.mjs version.mjs',
   tests:'DesktopTests.cs Dialogs.cs community.test.mjs delivery.test.mjs gateway.test.mjs service.test.mjs support.mjs ui.mjs windows.test.mjs wrangler-fixture.cjs zip64.mjs'
 })) {
   for (const file of files.split(' ')) source.push(directory+'/'+file)
@@ -57,6 +67,6 @@ if(desktop) {
   const env={...process.env}
   delete env.PSModulePath
   execFileSync('powershell.exe',['-NoProfile','-STA','-File','tools/windows.ps1','-Installer',
-    '-OutputName',name,'-ProductVersion',version.split('-')[0]],{stdio:'inherit',env})
+    '-OutputName',name,'-ProductVersion',msi],{stdio:'inherit',env})
   checksum(name+'.msi')
 }
