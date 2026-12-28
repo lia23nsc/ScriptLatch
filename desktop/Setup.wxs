@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Name="ScriptLatch Community" Language="1033" Version="$(var.ProductVersion)"
+           Manufacturer="ScriptLatch" UpgradeCode="51AE3912-886B-4FBB-8755-B383305382A7">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" InstallPrivileges="limited" />
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of ScriptLatch Community is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+    <Icon Id="ScriptLatch.ico" SourceFile="artifacts\App.ico" />
+    <Property Id="ARPPRODUCTICON" Value="ScriptLatch.ico" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Condition Message="ScriptLatch Community requires 64-bit Windows and a per-user installation.">Installed OR (VersionNT64 AND NOT ALLUSERS)</Condition>
+    <SetDirectory Id="INSTALLFOLDER" Value="[LocalAppDataFolder]Programs\ScriptLatch Community" />
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="LocalAppDataFolder">
+        <Directory Id="INSTALLFOLDER" Name="ScriptLatch Community">
+          <Component Id="Application" Guid="5E973466-9A68-4CA1-B5CA-DC68FAAE6E2F">
+            <File Id="DesktopExe" Source="dist\ScriptLatch Community.exe" />
+            <File Source="dist\Microsoft.Web.WebView2.Core.dll" />
+            <File Source="dist\Microsoft.Web.WebView2.Wpf.dll" />
+            <File Source="dist\WebView2Loader.dll" />
+            <File Source="dist\WebView2-LICENSE.txt" />
+            <File Source="dist\local.mjs" />
+            <File Source="dist\schema.sql" />
+            <File Source="dist\Quickstart.txt" />
+            <File Source="dist\Source.zip" />
+            <File Source="dist\Cloudflare.zip" />
+            <File Source="dist\worker.mjs" />
+            <File Source="dist\deploy.mjs" />
+            <RegistryValue Root="HKCU" Key="Software\ScriptLatch\Community" Name="InstallPath" Value="[INSTALLFOLDER]" Type="string" KeyPath="yes" />
+            <RemoveFolder Id="AppDirectory" On="uninstall" />
+          </Component>
+          <Directory Id="RuntimeDir" Name="runtime">
+            <Component Id="Runtime" Guid="3AA43931-062C-4455-B4EA-D3CE7F10C0F1">
+              <File Source="dist\runtime\node.exe" />
+              <File Id="RuntimeLicense" Source="dist\runtime\LICENSE" />
+              <RegistryValue Root="HKCU" Key="Software\ScriptLatch\Community" Name="Runtime" Value="1" Type="integer" KeyPath="yes" />
+              <RemoveFolder Id="RuntimeDirectory" On="uninstall" />
+            </Component>
+          </Directory>
+          <Directory Id="PublicDir" Name="public">
+            <Component Id="Assets" Guid="AE0C4773-5C43-46DF-AED6-3796950B7461">
+              <File Source="dist\public\index.html" />
+              <File Source="dist\public\style.css" />
+              <File Source="dist\public\mark.svg" />
+              <File Source="dist\public\app.js" />
+              <File Source="dist\public\launcher.bin" />
+              <File Source="dist\public\LICENSE.txt" />
+              <File Source="dist\public\THIRD_PARTY.txt" />
+              <RegistryValue Root="HKCU" Key="Software\ScriptLatch\Community" Name="Assets" Value="1" Type="integer" KeyPath="yes" />
+              <RemoveFolder Id="PublicDirectory" On="uninstall" />
+            </Component>
+          </Directory>
+        </Directory>
+      </Directory>
+      <Directory Id="DesktopFolder">
+        <Component Id="DesktopShortcut" Guid="56B9A9B5-8BB4-4B8A-B602-98B8F2C947BA">
+          <Shortcut Id="DesktopLink" Name="ScriptLatch Community" Target="[INSTALLFOLDER]ScriptLatch Community.exe" WorkingDirectory="INSTALLFOLDER" Icon="ScriptLatch.ico" />
+          <RegistryValue Root="HKCU" Key="Software\ScriptLatch\Community" Name="DesktopShortcut" Value="1" Type="integer" KeyPath="yes" />
+        </Component>
+      </Directory>
+      <Directory Id="ProgramMenuFolder">
+        <Component Id="MenuShortcut" Guid="E5FB2CB3-FF17-40F4-A8B5-DB24D90E6B09">
+          <Shortcut Id="MenuLink" Name="ScriptLatch Community" Target="[INSTALLFOLDER]ScriptLatch Community.exe" WorkingDirectory="INSTALLFOLDER" Icon="ScriptLatch.ico" />
+          <RegistryValue Root="HKCU" Key="Software\ScriptLatch\Community" Name="MenuShortcut" Value="1" Type="integer" KeyPath="yes" />
+        </Component>
+      </Directory>
+    </Directory>
+    <Feature Id="Desktop" Title="ScriptLatch Community" Level="1">
+      <ComponentRef Id="Application" />
+      <ComponentRef Id="Runtime" />
+      <ComponentRef Id="Assets" />
+      <ComponentRef Id="DesktopShortcut" />
+      <ComponentRef Id="MenuShortcut" />
+    </Feature>
+  </Product>
+</Wix>

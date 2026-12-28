@@ -2,6 +2,12 @@
 
 ScriptLatch is licensed under AGPL-3.0-only. Original components and adapted portions retain the notices below. The portable distribution includes Node.js and its license in runtime/LICENSE.
 
+## Windows desktop edition
+
+The Community deployment wizard bundles [Wrangler](https://github.com/cloudflare/workers-sdk) 4.177.0 and its locked Windows x64 dependencies in Cloudflare.zip. That archive includes NOTICE.txt, Apache-2.0.txt and the upstream package license files. Wrangler runs only when the operator starts Cloudflare deployment.
+
+The desktop edition uses [Microsoft Edge WebView2](https://github.com/MicrosoftEdge/WebView2Samples) SDK 1.0.4402.50. Its loader and managed libraries are accompanied by the SDK notice in WebView2-LICENSE.txt. The separately installed Microsoft Edge WebView2 Runtime is required. The installer is built using [WiX Toolset](https://github.com/wixtoolset/wix3) 3.14.1.
+
 ## [Workers License Server](https://github.com/bmpenuelas/workers-license-server/tree/293ca00a81479b68aaa05015d494d6142a813fb9)
 
 Adapted code normalization, authenticated hashing, key format and request size limits in server/.

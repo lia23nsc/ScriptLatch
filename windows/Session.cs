@@ -33,7 +33,9 @@ namespace ScriptLatch
             package=pkg;
             var info=pkg.Info;
             string issuer=Device.Hash(info.server+"|"+info.publicKey.x+"|"+info.publicKey.y);
-            var folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"ScriptLatch","licenses",issuer);
+            var parent=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            if(string.IsNullOrEmpty(parent)) throw new IOException("无法访问当前 Windows 账户的本地数据目录");
+            var folder=Path.Combine(parent,"ScriptLatch Community","licenses",issuer);
             Directory.CreateDirectory(folder);
             file=Path.Combine(folder,info.build+".dat");
             entropy=Package.Utf8.GetBytes(info.build);
@@ -41,7 +43,7 @@ namespace ScriptLatch
                 held=new FileStream(Path.Combine(folder,info.product+".lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);
             } catch (IOException) { throw new IOException("该产品已有窗口正在运行，请勿重复启动"); }
             try {
-                device=new Device("ScriptLatch."+issuer);
+                device=new Device("ScriptLatch.Community."+issuer);
                 service=new Service(info,device);
                 if (File.Exists(file)) {
                     byte[] raw=ProtectedData.Unprotect(File.ReadAllBytes(file),entropy,DataProtectionScope.CurrentUser);

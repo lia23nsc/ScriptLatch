@@ -16,8 +16,8 @@ namespace ScriptLatch
         static int Main()
         {
             var app=new Application();
-            var data=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"ScriptLatch","service");
-            return app.Run(CreateWindow(data,47831,uri=>Process.Start(new ProcessStartInfo(uri.AbsoluteUri){UseShellExecute=true})));
+            var data=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"ScriptLatch Community","service");
+            return app.Run(CreateWindow(data,47832,uri=>Process.Start(new ProcessStartInfo(uri.AbsoluteUri){UseShellExecute=true})));
         }
 
         internal static Window CreateWindow(string data,int port,Action<Uri> open)
@@ -66,7 +66,7 @@ namespace ScriptLatch
                 if (closing) return;
                 ui.Primary.IsEnabled=false;
                 ui.Address.Text="服务未运行";
-                ui.Status("请检查 ScriptLatch 是否已启动、文件是否完整，以及 47831 端口是否可用。",true);
+                ui.Status("请检查 ScriptLatch Community 是否已启动、文件是否完整，以及 47832 端口是否可用。",true);
             }));
             ui.Primary.Click+=(sender,e)=>{
                 try { if (started && !server.HasExited) server.StandardInput.WriteLine("open"); }

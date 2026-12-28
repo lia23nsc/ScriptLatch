@@ -16,6 +16,7 @@ secrets.json
 /private/
 /payloads/
 /artifacts/
+/ScriptLatch Community/
 *.lic
 *.sqlite
 *.sqlite3

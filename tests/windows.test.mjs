@@ -21,6 +21,18 @@ async function prepare(t,files,mode='once') {
   return {root,file,server,build:options.build,code:await issue(),state:async ()=>(await server.admin('state')).licenses[0].state}
 }
 
+test('Windows EXE: the demo CMD leaves one receipt for a single successful installation',async t=>{
+  const script=readFileSync('examples/installation/check-install.cmd')
+  const {file,root,code,state}=await prepare(t,[sample('check-install.cmd',script)])
+  const result=join(root,'ScriptLatch-test-result.txt')
+  assert.equal((await run(file,code)).exit,0)
+  assert.equal(await state(),'done')
+  const first=readFileSync(result,'utf8')
+  assert.match(first.trim(),/^ScriptLatch OK - .+$/)
+  assert.equal((await run(file,code)).exit,1)
+  assert.equal(readFileSync(result,'utf8'),first)
+})
+
 test('Windows EXE: an incomplete transfer stops before activation',async t=>{
   const {file,code,state}=await prepare(t,[sample('setup.cmd','@exit /b 0\r\n')])
   const original=readFileSync(file)

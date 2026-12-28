@@ -9,11 +9,11 @@ import {api,readBody,securityHeaders} from './api.mjs'
 import {newSecrets} from './keys.mjs'
 
 const base=import.meta.dirname
-const data=resolve(process.env.SL_DATA || join(process.env.LOCALAPPDATA||homedir(),'ScriptLatch','service'))
+const data=resolve(process.env.SL_DATA || join(process.env.LOCALAPPDATA||homedir(),'ScriptLatch Community','service'))
 const file=join(data,'secrets.json')
 const dbFile=join(data,'service.db')
 const desktop=process.argv.includes('--desktop')
-const port=Number(process.env.SL_PORT ?? 47831)
+const port=Number(process.env.SL_PORT ?? 47832)
 mkdirSync(data,{recursive:true,mode:0o700})
 if (!existsSync(file)) {
   if (existsSync(dbFile)) throw new Error('缺少 secrets.json，请先恢复服务备份')

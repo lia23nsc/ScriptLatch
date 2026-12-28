@@ -1,0 +1,35 @@
+ScriptLatch Community  |  Windows x64
+
+开始使用
+安装 MSI 后从桌面或开始菜单启动。便携 ZIP 请完整解压，打开 ScriptLatch Community.exe。
+需要 .NET Framework 4.8 和 Microsoft Edge WebView2 运行时。下载页 https://developer.microsoft.com/microsoft-edge/webview2/
+管理端已附带 Node.js 和 Cloudflare Wrangler。请勿将管理端发给客户。
+
+1. 先试一次
+首次打开进入「本机测试」，仅监听 127.0.0.1:47832。测试时保持窗口开启。
+点击「载入示例」，选择「一次安装」，打包并保存 EXE。生成该产品的授权码，复制后运行 EXE 并输入。成功后同一个码不能再次安装。
+也可使用 Source.zip 里的 examples\installation\check-install.cmd。成功会在 EXE 旁的 ScriptLatch-test-result.txt 追加一行。
+
+2. 连接自己的服务器
+已有 ScriptLatch 服务时，点击「服务器设置 → 连接已有服务」。输入可信的 HTTPS 管理台根地址，不带路径或参数。可填写管理员令牌，也可稍后在管理台登录。
+勾选记住登录并验证成功后，当前 Windows 账户会按地址加密保存登录信息。共享电脑上请勿启用。点「忘记登录」可清除该地址的已存登录。移除地址后回到本机测试。
+首次安装不含预设服务器。配置成功后启动时会恢复所选模式。切换前请先保存文件和新发的码。本机包、授权码和产品无法迁移到另一台服务。
+
+3. 还没有服务器时
+打开「服务器设置 → 免费部署 → 授权 Cloudflare」，在浏览器中登录自己的账户并允许 Wrangler 访问。浏览器需能回到本机 8976 端口。
+核对账户和套餐后点「一键部署」。程序创建一个 D1 数据库、初始化表、发布 Worker 和管理台，成功后自动填入服务地址并尝试登录。若缺少 workers.dev 子域名，请在 Cloudflare 的 Workers & Pages 中先注册，再重试。
+同一电脑上再次授权同一账户，向导会显示「确认更新」。保持原有部署目录、数据库和密钥。若要更新现有服务，请先备份。
+Free 套餐每天有 10 万次 Worker 请求和 D1 读 500 万行、写 10 万行等限制。这些次数不等于可服务的客户数。付费账户可能计费。必须在目标网络试激活，部分网络无法访问 workers.dev。
+部署备份位于 %LOCALAPPDATA%\ScriptLatch Community\Deployments 下，点击「免费部署 → 打开备份目录」可以查看。secrets.json 含明文管理员令牌 ADMIN_TOKEN 和服务密钥，必须私密保管。未记住登录时可从这里获取管理员令牌。
+请单独加密备份整个部署目录和远程数据库。忘记登录不会删除部署备份或云端服务。详见 Source.zip 中的 docs\deploy.md。
+
+4. 发给客户
+在「我的服务器」中确认顶部地址，选择或拖入项目文件夹，勾选要保护的脚本、入口和授权方式。在这台服务上重新打包并发码。
+核对结果里的激活地址。没有外置资源时直接发生成的 EXE，需要其他资源时按清单摆放或保存交付 ZIP。授权码单独发送，切勿发送源脚本、管理令牌或服务目录。
+客户在 Windows x64 本机可写目录解压运行 EXE，核对来源后输入授权码。客户无需安装管理端或云工具，但要有 .NET Framework 4.8 和脚本依赖。
+一次安装以入口返回 0 为成功，非零可原机重试。成功后断网只补报结果，重装需要审批。脚本运行时会产生临时明文，不能保证绝对防复制。
+
+维护与许可
+安装目录为 %LOCALAPPDATA%\Programs\ScriptLatch Community。可在 Windows 设置中卸载，卸载保留 %LOCALAPPDATA%\ScriptLatch Community 下的数据。
+本机服务数据库和密钥保存在 service，浏览器资料和已保存的登录保存在 Desktop，客户回执在 licenses。关闭程序后再备份。
+ScriptLatch 采用 AGPL-3.0-only。随附 Source.zip、public\LICENSE.txt、public\THIRD_PARTY.txt、runtime\LICENSE、WebView2-LICENSE.txt 和 Cloudflare.zip 内的第三方许可。

@@ -10,6 +10,9 @@
   "scripts": {
     "build": "node tools/build.mjs",
     "build:web": "node tools/build.mjs --web",
+    "build:desktop": "node tools/build.mjs --desktop",
+    "test:desktop": "node tools/test-desktop.mjs",
+    "package:desktop": "node tools/package.mjs --desktop",
     "start": "node dist/local.mjs",
     "test": "node --test --test-concurrency=1 tests/*.test.mjs",
     "test:ui": "node tests/ui.mjs",

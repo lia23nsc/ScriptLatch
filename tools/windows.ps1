@@ -1,4 +1,5 @@
 # Build with the compiler included in 64-bit Windows .NET Framework 4.8.
+param([switch]$Desktop,[switch]$Installer,[string]$OutputName,[string]$ProductVersion)
 $ErrorActionPreference='Stop'
 Set-Location -LiteralPath (Split-Path $PSScriptRoot -Parent)
 $fx=Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
@@ -20,6 +21,15 @@ function Get-PinnedPackage([string]$Name,[string]$Version,[string]$Hash) {
     $unpack=Join-Path $dir $package
     if (!(Test-Path -LiteralPath $unpack)) { [IO.Compression.ZipFile]::ExtractToDirectory($file,$unpack) }
     return $unpack
+}
+
+if ($Installer) {
+    $wix=Get-PinnedPackage 'wix' '3.14.1' '15D50463C73DCE31FBEA5440AC33AF47E92D54D4188166D207E9E39577B8FE0F'
+    & "$wix\tools\candle.exe" -nologo -arch x64 "-dProductVersion=$ProductVersion" -out 'artifacts\Desktop.wixobj' 'desktop\Setup.wxs'
+    if ($LASTEXITCODE) { throw 'Installer compile failed' }
+    & "$wix\tools\light.exe" -nologo -spdb -out "artifacts\$OutputName.msi" 'artifacts\Desktop.wixobj'
+    if ($LASTEXITCODE) { throw 'Installer link failed' }
+    return
 }
 
 function New-BrandIcon {
@@ -68,3 +78,22 @@ if ($LASTEXITCODE) { throw 'Launcher compile failed' }
 & "$merge\tools\ILRepack.exe" /target:winexe "/lib:$fx\WPF" /targetplatform:v4 /out:artifacts\ScriptLatch.Client.exe artifacts\Launcher.exe $dll
 if ($LASTEXITCODE) { throw 'Launcher linking failed' }
 Copy-Item -LiteralPath 'artifacts\ScriptLatch.Client.exe' -Destination 'dist\public\launcher.bin' -Force
+
+if ($Desktop) {
+    $sdk=Get-PinnedPackage 'microsoft.web.webview2' '1.0.4402.50' 'CE932A5FC2E49A050839434EEC3D31F8FF0B7CB8E2FFCC79CB541B256F4B1F2B'
+    $loader=Join-Path $sdk 'runtimes\win-x64\native\WebView2Loader.dll'
+    $lib=Join-Path $sdk 'lib\net462'
+    Copy-Item -LiteralPath $loader,(Join-Path $lib 'Microsoft.Web.WebView2.Core.dll'),(Join-Path $lib 'Microsoft.Web.WebView2.Wpf.dll') -Destination 'dist'
+    Copy-Item -LiteralPath (Join-Path $sdk 'LICENSE.txt') -Destination 'dist\WebView2-LICENSE.txt'
+    $flags=@('/nologo','/utf8output','/codepage:65001','/optimize+','/platform:x64','/win32icon:artifacts\App.ico',
+        "/lib:$fx\WPF","/lib:$lib",'/reference:PresentationFramework.dll,PresentationCore.dll,WindowsBase.dll,System.Xaml.dll,System.Drawing.dll',
+        '/reference:Microsoft.Web.WebView2.Core.dll,Microsoft.Web.WebView2.Wpf.dll,System.Security.dll,System.Web.Extensions.dll',
+        '/resource:artifacts\Mark.png,Mark.png','/resource:artifacts\toolkit.sha256,Cloudflare.sha256',
+        '/reference:System.IO.Compression.dll,System.IO.Compression.FileSystem.dll','/resource:desktop\ServerWindow.xaml,Server.xaml',
+        'desktop\ServerWindow.cs','desktop\CommunitySettings.cs','desktop\CloudDeployment.cs',
+        '/resource:desktop\Window.xaml,Desktop.xaml','desktop\Desktop.cs','desktop\LocalService.cs','desktop\AdminLogin.cs')
+    & $compiler /target:winexe '/out:dist\ScriptLatch Community.exe' @flags
+    if ($LASTEXITCODE) { throw 'Desktop compile failed' }
+    & $compiler /target:exe /out:dist\DesktopTests.exe /main:ScriptLatch.Desktop.DesktopTests @flags tests\DesktopTests.cs
+    if ($LASTEXITCODE) { throw 'Desktop test compile failed' }
+}

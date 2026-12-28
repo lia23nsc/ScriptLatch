@@ -1,21 +1,38 @@
-# ScriptLatch
+# ScriptLatch Community
 
 把自己写的 Python、PowerShell、BAT 或 CMD 脚本打成一个带授权的 Windows EXE。大体积的安装资源保持原目录结构，脚本更新时可以只换 EXE。
 
-**0.1.0 beta 1** 适用于 Windows x64。含本机管理台、客户启动器和可选的 Cloudflare Workers + D1 部署工具。项目没有公共授权服务器。
+**Windows x64 · 公开版源码**　首次打开即可本机测试。要给客户发包，在桌面端连接自己的 ScriptLatch 服务，或用自己的 Cloudflare 账户一键部署。项目不提供共用授权服务器。
 
-[快速上手](docs/quickstart.txt) · [授权规则与运行限制](docs/activation.md) · [异地交付与部署](docs/deploy.md) · [第三方许可](THIRD_PARTY.md)
+[桌面端入门](docs/desktop.txt) · [从源码构建](#从源码构建) · [授权规则与运行限制](docs/activation.md) · [异地交付与部署](docs/deploy.md) · [第三方许可](THIRD_PARTY.md)
 
 ![ScriptLatch 管理台的打包工作台](docs/preview.png)
 
+## Windows 桌面管理台
+
+桌面端需要 Windows x64、.NET Framework 4.8 和 [Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。[从源码构建](#从源码构建)后，可直接双击 `dist\ScriptLatch Community.exe`。使用桌面包时，安装 MSI 或完整解压 ZIP 后运行同名程序。已打包版本带有 Node.js 和 [Wrangler](https://github.com/cloudflare/workers-sdk)，无需另外安装。
+
+| 你想做什么 | 在桌面窗口中操作 |
+| --- | --- |
+| 试用 | 保持「本机测试」，载入示例、打包、发码并在本机运行 |
+| 连接现有授权服务 | 打开「服务器设置 → 连接已有服务」，填入可信的 ScriptLatch HTTPS 管理台根地址，如 `https://licenses.example.com`。可留空令牌，稍后手动登录 |
+| 新建授权服务 | 打开「服务器设置 → 免费部署」，在浏览器授权自己的 Cloudflare 账户，核对账户后点「一键部署」。成功后会填入该 Worker 的地址并尝试登录 |
+| 切换环境 | 用右上角「本机测试」和「我的服务器」切换。两个环境分别管理产品、授权和密钥，旧包继续指向原服务 |
+
+默认不记住管理员令牌。勾选记住登录并验证成功后，桌面端用 Windows DPAPI 按当前用户和管理台地址加密保存。共用账户时请勿开启。可在「服务器设置」中忘记登录或移除地址。**部署向导另存一份含明文密钥的配置**，请私下备份。忘记登录或卸载都不会删除部署配置。
+
+Cloudflare Free 有请求量、CPU、D1 读写和存储限制。部署会公开服务地址，管理操作仍需管理员令牌。先阅读[授权步骤、免费额度和备份说明](docs/deploy.md)，再用目标网络验证激活。
+
 ## 先在自己的电脑跑一次
 
-1. 用开发者便携包时，完整解压到可写目录，双击 `ScriptLatch.exe`。从源码开始时，先按下文构建。管理台自动在默认浏览器中打开。
+1. 打开 `ScriptLatch Community.exe`，确认顶部为「仅限本机」。如果使用[浏览器版](docs/quickstart.txt)，请运行 `ScriptLatch.exe`。
 2. 点击「载入示例」，保留「一次安装」，点击「打包并下载 EXE」。首次演示会生成一个只输出提示并返回 0 的 CMD。
 3. 点击「生成该产品授权码」，确认后复制授权码。保持本机服务窗口开启，双击下载的示例 EXE，输入授权码并运行。
 4. 在「授权码」页刷新，查看「已使用」。再次运行同一个 EXE，旧码不能重装。可以在启动器申请重装，再到「重装审批」核实并换码。
 
-本机版只监听 `127.0.0.1:47831`。**给异地客户发包前，先[部署自己的 HTTPS 服务](docs/deploy.md)，再从该服务的管理台重新打包、发码。** 如果配置了 `ACTIVATION_ORIGIN`，管理台仍在 Cloudflare 上运行，之后生成的 EXE 会自动写入该 Netlify 激活入口。本机管理台和云端管理台各自保存产品、授权和密钥。
+本机版只监听 `127.0.0.1:47832`。还可以打包 [check-install.cmd](examples/installation/check-install.cmd)，首次成功会在 EXE 旁的 `ScriptLatch-test-result.txt` 追加一行。重复使用原码不会再追加。
+
+**给异地客户发包前，先在自己的 HTTPS 管理台重新打包、发码。** 默认由同一服务处理客户激活。另行配置 `ACTIVATION_ORIGIN` 的服务器会把自选客户网关写入新包。请核对打包结果中的激活地址。
 
 ## 怎么发给客户
 
@@ -49,15 +66,23 @@
 
 ## 从源码构建
 
-使用 Windows x64、.NET Framework 4.8、Windows PowerShell 5.1、官方 Node.js x64 24.14 或更新的 24.x 版本。在仓库根目录运行 PowerShell。首次构建需要访问 npm 和 NuGet。
+使用 Windows x64、.NET Framework 4.8、Windows PowerShell 5.1 和官方签名的 Node.js x64 24.14 或更新的 24.x 版本。首次构建要访问 npm、NuGet 和 GitHub。桌面包构建无需提供服务器地址、Cloudflare 账户或管理员令牌。在仓库根目录运行 PowerShell。
 
 ```powershell
 npm ci --ignore-scripts
-npm run build
-.\dist\ScriptLatch.exe
+npm run build:desktop
+& ".\dist\ScriptLatch Community.exe"
 ```
 
-桌面端优先使用 `runtime\node.exe`，源码模式可使用 `Program Files\nodejs\node.exe`。非标准路径安装的 Node.js 可以用 `npm start` 启动，按控制台提示打开本机地址，在本地配置中读取 `ADMIN_TOKEN` 登录。不要把该令牌发给客户。
+只需要浏览器版时，使用 `npm run build` 和 `.\dist\ScriptLatch.exe`。它会优先使用 `runtime\node.exe`，也可使用 `Program Files\nodejs\node.exe`。
+
+在桌面版构建完成后，执行下列命令可运行验证并生成 MSI、便携 ZIP 和各自的 SHA-256 文件。产物位于 `artifacts`。
+
+```powershell
+npm test
+npm run test:desktop
+npm run package:desktop
+```
 
 | 命令 | 用途 |
 | --- | --- |
@@ -66,6 +91,9 @@ npm run build
 | `npm run test:zip64` | 可选。在 NTFS 上创建 15 GiB 稀疏测试文件，写 ZIP64 并通过 .NET 核对大文件后的条目 |
 | `npm run cloud -- check` | 本机运行 Wrangler 预构建、建表和接口测试，不创建公网资源 |
 | `npm run package` | 将已构建文件、签名的 Node.js 运行时、对应源码和许可打成开发者便携包，输出到 `artifacts` |
+| `npm run test:desktop -- --account` | 用独立目录、真实 WebView2 和离线模拟的云账号，检查服务器设置、登录隔离、显式选择账号、部署和地址回填 |
+| `npm run test:desktop` | 同时测试本机打包、EXE 下载、激活、重复用码拒绝、外置资源清单和 ZIP，不访问公网管理台 |
+| `npm run package:desktop` | 桌面版构建后运行，使用 WiX 生成当前用户 MSI，并生成便携 ZIP 和 SHA-256 文件。两种包均含源码压缩包 |
 
 ## 复用与许可
 
