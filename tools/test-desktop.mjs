@@ -1,5 +1,5 @@
 import {execFileSync} from 'node:child_process'
-import {copyFileSync,cpSync,mkdirSync,readdirSync,readFileSync,writeFileSync} from 'node:fs'
+import {copyFileSync,cpSync,mkdirSync,readdirSync,readFileSync,writeFileSync,openSync,writeSync,closeSync,unlinkSync,readSync,statfsSync,statSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {ZipReader,BlobReader,Uint8ArrayWriter} from '@zip.js/zip.js/lib/zip-core.js'
 import {resolve} from 'node:path'
@@ -22,7 +22,38 @@ copyFileSync('tests/gateway-fixture.mjs',resolve(fixture,'gateway-fixture.mjs'))
 writeFileSync(resolve(fixture,'deploy.mjs'),"process.env.SLC_TOOLS=import.meta.dirname;await import(process.argv[2]==='gateway'?'./gateway-fixture.mjs':'./helper.mjs')\n")
 execFileSync(resolve('dist/DesktopTests.exe'),[folder,'account',root],{stdio:'inherit',timeout:100000,windowsHide:true})
 if(process.argv.includes('--account')) process.exit(0)
-execFileSync(resolve('dist/DesktopTests.exe'),[folder,'local',root],{stdio:'inherit',timeout:120000,windowsHide:true})
+const large=process.argv.includes('--large-folder')
+const input=resolve(folder,'large','media.bin'),copy=resolve(folder,'large_交付','media.bin')
+const positions=[0,2**32+1,2**33+3,15*1024**3+36]
+if(large) {
+  const disk=statfsSync(folder)
+  assert.ok(disk.bavail*disk.bsize>20*1024**3,'Need 20 GiB free for optional large folder test')
+  mkdirSync(resolve(folder,'large'))
+  writeFileSync(resolve(folder,'large','run.cmd'),'@exit /b 0\r\n')
+  writeFileSync(input,'',{flag:'wx'})
+  execFileSync('fsutil.exe',['sparse','setflag',input,'1'],{windowsHide:true})
+  const fd=openSync(input,'r+')
+  try {positions.forEach((at,i)=>writeSync(fd,Buffer.from([71+i]),0,1,at))}
+  finally {closeSync(fd)}
+}
+try {
+  execFileSync(resolve('dist/DesktopTests.exe'),[folder,'local',root],{stdio:'inherit',timeout:large?420000:120000,windowsHide:true})
+  if(large) {
+    for(const path of [input,copy]) {
+      assert.equal(statSync(path).size,15*1024**3+37)
+      const fd=openSync(path,'r'),byte=Buffer.alloc(1)
+      try {positions.forEach((at,i)=>{
+        assert.equal(readSync(fd,byte,0,1,at),1)
+        assert.equal(byte[0],71+i)
+      })} finally {closeSync(fd)}
+    }
+    console.log('PASS: source and delivered markers at start, beyond 4 GiB, beyond 8 GiB and final byte.')
+  }
+} finally {
+  if(large) for(const path of [input,copy]) {
+    try {unlinkSync(path)} catch(e) {if(e.code!=='ENOENT') throw e}
+  }
+}
 const files=readdirSync(folder)
 assert.equal(files.filter(name=>name.endsWith('.exe')).length,2,'保留示例和外置资源版本的 EXE')
 const read=name=>readFileSync(resolve(folder,name))

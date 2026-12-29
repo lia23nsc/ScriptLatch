@@ -129,6 +129,10 @@
             </fieldset>
             <div class="spacer"></div>
             <div class="row output"><span id="filename">等待选择文件</span><span id="size"></span></div>
+            <div id="folder-output" hidden>
+              <button class="btn primary wide" id="build-folder" disabled><i data-lucide="folder-open"></i>生成客户交付文件夹</button>
+              <p id="folder-destination"></p>
+            </div>
             <button class="btn primary wide" id="build" disabled><i data-lucide="download"></i><span id="build-label">打包并下载 EXE</span></button>
             <p class="error" role="alert" id="pack-error"></p>
           </section>

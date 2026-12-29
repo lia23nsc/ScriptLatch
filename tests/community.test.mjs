@@ -9,7 +9,7 @@ import {windowsVersion} from '../tools/version.mjs'
 
 test('Windows versions distinguish beta upgrades and place stable builds last',()=>{
   assert.deepEqual(windowsVersion('0.1.0-beta.3'),{msi:'0.1.3',assembly:'0.1.0.3'})
-  const releases=['0.1.0-beta.3','0.1.0-beta.4','0.1.0-beta.98','0.1.0','0.1.1-beta.1','0.1.1','0.2.0-beta.1']
+  const releases=['0.1.0-beta.3','0.1.0-beta.4','0.1.0-beta.5','0.1.0-beta.98','0.1.0','0.1.1-beta.1','0.1.1','0.2.0-beta.1']
   const rank=v=>v.split('.').reduce((n,field)=>n*65536+Number(field),0)
   let prev=rank('0.1.0') // the already published beta.2 MSI
   for(const v of releases) {

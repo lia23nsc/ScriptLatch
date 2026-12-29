@@ -60,7 +60,7 @@ nav a[aria-current]::after{transform:scaleX(1);opacity:1}
 #refresh{padding:8px 11px}
 .text{color:var(--blue);font-size:13px;gap:5px;justify-content:center;font-weight:500;min-height:28px}
 .text svg{width:16px;height:16px}
-.workspace{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(358px,1fr);gap:23px}
+.workspace{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(358px,1fr);gap:23px;scroll-margin-top:16px}
 .card{background:#fff;border:1px solid var(--border);border-radius:16px;box-shadow:0 3px 6px #152c5303,0 6px 18px #16295a03;padding:var(--pad);min-width:0}
 .sources,.settings{display:flex;flex-direction:column}
 #drop{flex:1;display:flex;flex-direction:column;margin:20px 0;min-height:330px}
@@ -100,6 +100,14 @@ input[type=checkbox]{margin:0;flex:none}
 .output{border-top:1px solid #e8ecf3;margin:22px 0 12px;padding-top:17px;font-size:13px;color:#687590}
 #filename{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #size{white-space:nowrap}
+#folder-destination{font-size:13px;margin:7px 0 12px;line-height:1.5;overflow-wrap:anywhere}
+#folder-progress{width:100%;accent-color:var(--blue);height:12px;margin:8px 0}
+#folder-result{background:var(--soft);padding:12px;border-radius:9px;color:#194fd9;overflow-wrap:anywhere}
+#folder-output:not([hidden])+#build{font-weight:500;scroll-margin-bottom:18px}
+@media(min-width:761px) and (max-height:740px){
+  .settings:has(#folder-output:not([hidden])) .field{margin-top:12px}
+  .settings:has(#folder-output:not([hidden])) .output{margin-top:13px;padding-top:11px}
+}
 .note,.hint,.output{line-height:1.6}
 .note{margin-top:20px;gap:10px;color:#466087;padding:13px 18px;border:1px solid #dbe7fd;border-radius:12px;background:#eff5ff;font-size:13px}
 .note button{margin-left:auto;white-space:nowrap}
@@ -206,7 +214,7 @@ dialog .icon{margin:-4px -5px 0 0}
 @keyframes spin{to{transform:rotate(360deg)}}
 @keyframes leave{to{opacity:0;transform:translateY(5px)}}
 @media(prefers-reduced-motion:no-preference){
-  #app,#login,header,main>section,.card,dialog[open],#selection,#empty,.request,.note,#body,.art,tbody,#warning{animation:enter .24s ease-out}
+  #app,#login,header,main>section,.card,dialog[open],#selection,#empty,.request,.note,#body,.art,tbody,#warning,#folder-output{animation:enter .24s ease-out}
   .file,.check-group[open] .paths,.review{animation:enter .16s ease-out}
   dialog::backdrop,#toast{animation:fade .16s ease-out}
   dialog.closing[open]{animation:leave .13s ease-in forwards}

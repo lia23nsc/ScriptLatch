@@ -6,7 +6,7 @@ export const isScript = path => isEntry(path) || /\.(pyw|psm1|psd1)$/i.test(path
 export const maxBytes = 16 * 1024 * 1024
 // The same defaults apply to the file picker, folder picker and drag-and-drop.
 const privateFolder=/(^|\/)(\.git|\.svn|\.hg|\.ssh|\.aws|\.wrangler|\.netlify|\.vscode|\.idea|__pycache__)(\/|$)/i
-const privateFile=/(^|\/)(\.env|\.envrc|\.dev\.vars|\.npmrc|\.pypirc|\.gitconfig|\.gitignore|secrets\.json|credentials\.json|id_rsa|id_ed25519)(\.|$)|\.(pfx|pem|key|p12|pyc|log|bak|lic|(?:db|sqlite3?)(?:-shm|-wal|-journal)?)$/i
+const privateFile=/(^|\/)(\.env|\.envrc|\.dev\.vars|\.npmrc|\.pypirc|\.gitconfig|\.gitignore|secrets\.json|credentials\.json|id_rsa|id_ed25519|ScriptLatch-授权码[^/]*\.txt)(\.|$)|\.(pfx|pem|key|p12|pyc|log|bak|lic|(?:db|sqlite3?)(?:-shm|-wal|-journal)?)$/i
 export function defaultAction(path) {
   if (privateFolder.test(path) || privateFile.test(path)) return 'exclude'
   return isScript(path)?'encrypt':'external'
@@ -52,7 +52,7 @@ export function validate(files,entry) {
   return plan
 }
 
-// No File object or archive leaves the browser. Only the chosen product ID goes to the API.
+// Files and archives stay on this device. Only the chosen product ID goes to the build API.
 export async function pack({files,entry,server,launcher,register}) {
   const {encrypt,external}=validate(files,entry)
   if (launcher[0]!==77 || launcher[1]!==90) throw Error('启动器模板损坏，请重新构建')

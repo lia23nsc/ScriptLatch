@@ -4,13 +4,13 @@
 
 **只改一行 BAT，还要重发 15 GB 吗？** 客户保留了内容和相对路径都没变的外置资源时，只需发新版 EXE，再单独发一个新授权码。原厂资源留在客户电脑上，已激活的旧授权不会自动转到新包。
 
-**[下载 MSI 安装包](https://github.com/lia23nsc/ScriptLatch/releases/download/v0.1.0-beta.4/ScriptLatch-Community-0.1.0-beta.4-win-x64.msi)** · **[下载 ZIP 便携包](https://github.com/lia23nsc/ScriptLatch/releases/download/v0.1.0-beta.4/ScriptLatch-Community-0.1.0-beta.4-win-x64.zip)** · [SHA-256 校验清单](https://github.com/lia23nsc/ScriptLatch/releases/download/v0.1.0-beta.4/SHA256SUMS.txt) · [发布说明](https://github.com/lia23nsc/ScriptLatch/releases/tag/v0.1.0-beta.4)
+**[下载 MSI 安装包](https://github.com/lia23nsc/ScriptLatch/releases/download/v0.1.0-beta.5/ScriptLatch-Community-0.1.0-beta.5-win-x64.msi)** · **[下载 ZIP 便携包](https://github.com/lia23nsc/ScriptLatch/releases/download/v0.1.0-beta.5/ScriptLatch-Community-0.1.0-beta.5-win-x64.zip)** · [SHA-256 校验清单](https://github.com/lia23nsc/ScriptLatch/releases/download/v0.1.0-beta.5/SHA256SUMS.txt) · [发布说明](https://github.com/lia23nsc/ScriptLatch/releases/tag/v0.1.0-beta.5)
 
-Windows x64 · v0.1.0-beta.4 预发布版 · 未做 Windows 代码签名 · [AGPL-3.0-only](LICENSE)
+Windows x64 · v0.1.0-beta.5 预发布版 · 未做 Windows 代码签名 · [AGPL-3.0-only](LICENSE)
 
 第一次用？[看 35 秒演示并分享试用反馈](https://github.com/lia23nsc/ScriptLatch/issues/1)，或直接[用内置示例在本机试两次](#在本机验证一次安装)，无需云账户。
 
-**beta.4 新增可选的 Netlify 客户网关。** 可以直接检查三个客户接口，无需消耗授权码。自检通过后仍要在目标网络用测试码验证。已有服务请先备份，旧 EXE 仍使用生成时的地址。[部署与升级说明](docs/deploy.md)
+**beta.5 新增「生成客户交付文件夹」。** 在桌面版拖入一个项目文件夹，选好入口，就能把授权 EXE 和外置资源一起放到新目录。原项目保持不变，重名时自动编号。[看操作和截图](#一键生成客户交付文件夹)
 
 - **脚本作者**任选一个管理端包。安装 MSI，或完整解压 ZIP 后运行 `ScriptLatch Community.exe`。需要 .NET Framework 4.8 和 [Edge WebView2 运行时](https://developer.microsoft.com/zh-cn/microsoft-edge/webview2/)。管理端已包含 Node.js 和 Wrangler。
 - **收到授权包的客户**无需下载管理端。确认来源与激活地址后，运行作者发来的 EXE 并输入授权码。电脑需要 Windows x64、.NET Framework 4.8，以及脚本所需的解释器和依赖。
@@ -25,7 +25,7 @@ Windows x64 · v0.1.0-beta.4 预发布版 · 未做 Windows 代码签名 · [AGP
 
 想看到执行记录？用 [check-install.cmd](examples/installation/check-install.cmd) 作为入口打包。每次成功执行，EXE 旁的 `ScriptLatch-test-result.txt` 会多一行。用已消费的旧码重试，行数应保持不变。
 
-本机演示把批处理和配置共 105 字节加密进 EXE，15 GiB 稀疏占位文件和说明文件明文外置。这个示例生成的 EXE 为 184,030 字节。其他项目的体积取决于脚本和所选文件。[查看完整工作台截图](docs/preview.png)
+下方演示把批处理和配置共 105 字节加密进 EXE，15 GiB 稀疏占位文件和说明文件明文外置。这个示例生成的 EXE 为 184,030 字节。其他项目的体积取决于脚本和所选文件。[查看完整工作台截图](docs/preview.png)
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/preview.png">
@@ -49,17 +49,25 @@ Windows x64 · v0.1.0-beta.4 预发布版 · 未做 Windows 代码签名 · [AGP
 - **第一次部署**　打开「服务器设置 → 免费部署」，在浏览器授权自己的 Cloudflare 账户。核对账户和套餐后点「一键部署」。向导会部署 Workers 和 D1，成功后回填服务地址。免费计划有额度限制，请先用测试码在客户所在网络完成一次激活和结果回传。
 - **可选的 Netlify 客户网关**　在「服务器设置 → 客户网关」中授权自己的 Netlify 账户并部署专用网关。请先阅读[部署、费用及家庭宽带和校园网验收](docs/deploy.md)，用目标网络实测。旧 EXE 仍使用原地址。
 
-在打包工作台选择文件夹。用文件名或交付方式筛选文件，把入口脚本设为「加密」。
+### 一键生成客户交付文件夹
+
+1. 在 Windows 桌面版拖入**一个本地项目文件夹**，或点「选择文件夹」。用文件名或交付方式筛选文件，确认加密的入口脚本。
+2. 核对外置文件和排除项，再点「生成客户交付文件夹」。例如项目叫 `工位配置`，新目录就叫 `工位配置_交付`。同名时依次尝试 `工位配置_交付_2`、`工位配置_交付_3`，保留先前的文件和目录。
+3. 再次导入同名项目时，核对授权模式并确认是否沿用已有产品。完成后点「打开文件夹」，检查 EXE、外置资源和激活地址。将整个新目录发给客户，授权码单独发送。
+
+![桌面版选择项目后，右侧显示生成客户交付文件夹按钮以及明文副本大小](docs/delivery.png)
 
 | 交付方式 | 客户收到的内容 |
 | --- | --- |
 | 加密 | 脚本和配置封装进 EXE |
-| 外置 | 文件以明文保留在原相对路径中，也会写入外置清单和交付 ZIP |
-| 排除 | 文件不进入 EXE、外置清单或交付 ZIP，原文件留在自己的电脑上 |
+| 外置 | 文件按原相对路径复制为明文副本，改动副本不会改动原文件 |
+| 排除 | 文件留在原目录，不进入 EXE、外置清单、交付目录或 ZIP |
 
-存在外置、排除或需核对的文件时，点击「检查并打包」逐组核对，确认后才生成 EXE。常见环境文件、密钥、日志和本地数据库默认排除。规则只检查路径，无法识别文件内容中的所有隐私。[查看默认规则](docs/activation.md)
+**请为副本预留足够空间。** 例如外置资源有 15 GiB，同一磁盘还需容纳约 15 GiB 的副本和 EXE。复制中可取消并重试，已创建的产品或打包记录可能保留。使用普通本地目录，避开链接和重定向目录。
 
-没有外置文件时，直接发 EXE。否则请按「明文交付清单」整理，或点击「保存交付 ZIP」。超过 128 MiB 的 ZIP 需要支持本地文件写入的环境。客户应完整解压到本机可写的 NTFS 目录，保持原目录结构。
+常见环境文件、密钥、日志、本地数据库和导出的授权码文本默认排除。恢复默认排除项或明文外置脚本时，需要在检查窗口确认。规则只检查路径，请自行核对实际内容。[查看默认规则](docs/activation.md)
+
+**也可单独下载 EXE 或另存 ZIP。** 桌面版选取零散文件、载入示例或使用浏览器时，沿用原有下载流程。检查清单后下载 EXE，有外置文件时可再点「保存交付 ZIP」。超过 128 MiB 的 ZIP 需要支持本地文件写入的环境。客户应完整解压到本机可写的 NTFS 目录，保持原目录结构。
 
 检查打包结果中的「客户激活地址」。授权码请单独发送，首次有效领取会绑定产品、包和设备。请勿把管理端、原始脚本、管理员令牌或部署目录发给客户。
 
@@ -89,6 +97,7 @@ npm run build:desktop
 | --- | --- |
 | `npm test` | 授权并发、交付 ZIP、Windows EXE、失败重试、断网补报、离线许可。需要 Python 3 和允许执行本地脚本的 PowerShell |
 | `npm run test:desktop` | WebView2 登录隔离、模拟 Cloudflare 与 Netlify 向导、本机打包、激活、旧码拒绝和外置资源交付。仅测账户流程可加 `-- --account` |
+| `npm run test:desktop -- --large-folder` | 加测 15 GiB 独立复制、中途取消、原地重试及跨 4 GiB 边界读回，需要 NTFS 和至少 20 GiB 可用空间 |
 | `npm run test:ui` | 浏览器、移动视口和 WPF 界面流程。需要本机 NTFS 和 Chrome，使用 Edge 时先设置 `$env:SL_BROWSER='msedge'` |
 | `npm run test:zip64` | 可选，在 NTFS 上用 15 GiB 稀疏测试文件验证 ZIP64 |
 | `npm run cloud -- check` | 本地验证 Wrangler 构建、建表和接口，不创建公网资源 |
@@ -96,7 +105,7 @@ npm run build:desktop
 
 只需要[浏览器版](docs/quickstart.txt)时，执行 `npm run build`，再运行 `.\dist\ScriptLatch.exe`。使用 `npm run package` 生成浏览器版便携包。
 
-版本来自 `package.json`。MSI 的第三段使用补丁号乘以 100 加发布序号，beta.1 到 beta.98 依次使用 1 到 98，正式版使用 99。比如 `0.1.0-beta.4` 对应 MSI `0.1.4`，Windows 文件版本 `0.1.0.4`。应用界面和安装包文件名保留完整版本号。
+版本来自 `package.json`。MSI 的第三段使用补丁号乘以 100 加发布序号，beta.1 到 beta.98 依次使用 1 到 98，正式版使用 99。比如 `0.1.0-beta.5` 对应 MSI `0.1.5`，Windows 文件版本 `0.1.0.5`。应用界面和安装包文件名保留完整版本号。
 
 </details>
 

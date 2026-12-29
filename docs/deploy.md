@@ -39,7 +39,7 @@
 
 ## 可选的 Netlify 客户网关
 
-适用于 Community 桌面版 `0.1.0-beta.4`。beta.3 可使用后面的命令行流程。Netlify 只提供客户入口，仍需要可从公网访问的兼容 ScriptLatch 授权服务。
+适用于 Community 桌面版 `0.1.0-beta.4` 及后续版本。beta.3 可使用后面的命令行流程。Netlify 只提供客户入口，仍需要可从公网访问的兼容 ScriptLatch 授权服务。
 
 1. 部署完 Cloudflare 或连接自己的 **HTTPS 管理台** 后，再次打开「服务器设置 → 客户网关」。先核对管理服务域名。它会出现在公开的网关源码中。不要填写内网、私人服务或带凭据的地址。
 2. 点「授权 Netlify」。首次使用从 npm 官方仓库安装锁定版本的 [Netlify CLI](https://docs.netlify.com/api-and-cli-guides/cli-guides/get-started-with-cli/)，需要系统 tar、网络和磁盘空间。使用者本人在浏览器登录并授权自己的 Netlify 账户，应用不要求粘贴令牌。CLI 凭据保存在本次会话的独立临时目录中，正常退出时删除。浏览器登录和平台端授权由账户本人管理。若程序异常终止，检查本地 `Sessions` 目录和账户授权记录，不要公开日志。

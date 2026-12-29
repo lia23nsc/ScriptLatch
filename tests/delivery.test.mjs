@@ -58,6 +58,7 @@ test('packaging rejects missing entries, oversized payloads and incompatible Win
 
 test('private paths take priority over script defaults without hiding ordinary resources',()=>{
   for(const path of ['.env','config/.ENV.local','.dev.vars.test','dir/SECRETS.JSON','.git/hooks/start.cmd',
+    'ScriptLatch-授权码.txt','archive/ScriptLatch-授权码 (1).txt',
     'sub/.wrangler/config.py','.ssh/id_rsa','a/.netlify/state.json','x/__pycache__/data','key.PFX','a.pem',
     'a.sqlite3-wal','log.db-shm','foo.log','target.py.bak','nested/credentials.json','a.lic'])
     assert.equal(defaultAction(path),'exclude',path)

@@ -1,8 +1,10 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using System.Web.Script.Serialization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -245,20 +247,7 @@ namespace ScriptLatch.Desktop
             await view.EnsureCoreWebView2Async(env);
             var core=view.CoreWebView2;
             core.Profile.IsPasswordAutosaveEnabled=false;
-            core.AddWebResourceRequestedFilter(site+"/*",CoreWebView2WebResourceContext.All,CoreWebView2WebResourceRequestSourceKinds.Document);
-            core.WebResourceRequested+=(s,e)=>{
-                if(e.Request.Uri==state) return;
-                string name,type;
-                switch(e.Request.Uri.Substring(site.Length)) {
-                    case "/": name="index.html";type="text/html";break;
-                    case "/app.js": name="app.js";type="text/javascript";break;
-                    case "/style.css": name="style.css";type="text/css";break;
-                    case "/mark.svg": name="mark.svg";type="image/svg+xml";break;
-                    default: e.Response=env.CreateWebResourceResponse(null,404,"Missing","");return;
-                }
-                var body=new MemoryStream(File.ReadAllBytes(Path.Combine(root,"public",name)));
-                e.Response=env.CreateWebResourceResponse(body,200,"OK","Content-Type: "+type+"; charset=utf-8");
-            };
+            Desktop.UseInstalledConsole(core,env,root,site);
             for(int attempt=0;attempt<4;attempt++) {
                 var loaded=new TaskCompletionSource<bool>();
                 EventHandler<CoreWebView2NavigationCompletedEventArgs> complete=(s,e)=>loaded.TrySetResult(e.IsSuccess);
@@ -340,7 +329,7 @@ namespace ScriptLatch.Desktop
             await Wait(()=>Task.FromResult(ui.Ready || ui.Window.Title.Contains("连接失败")),"Startup",60000);
             Require(ui.Ready && ui.Local,"Initial navigation "+((TextBlock)ui.Window.FindName("Detail")).Text);
             var core=ui.View.CoreWebView2;
-            Require(!core.Profile.IsPasswordAutosaveEnabled && !core.Settings.AreHostObjectsAllowed && !core.Settings.IsWebMessageEnabled,"Restricted settings");
+            Require(!core.Profile.IsPasswordAutosaveEnabled && !core.Settings.AreHostObjectsAllowed && core.Settings.IsWebMessageEnabled,"Restricted settings with folder messaging");
             await Wait(async()=>await Local("!document.getElementById('app').hidden && !location.hash")== "true","Local session handoff");
             Require(!((TextBlock)ui.Window.FindName("Address")).Text.Contains("#"),"Local ticket hidden");
             await Task.Delay(450);
@@ -353,6 +342,7 @@ namespace ScriptLatch.Desktop
                     persisted|=e.SavesInProfile;
             };
             await Local("document.getElementById('sample').click()");
+            Require(await Local("document.getElementById('folder-output').hidden")=="true","Sample is not a directory");
             Require(await Local("document.getElementById('entry').value==='demo.cmd'")== "true","Sample entry");
             await Save("build",".exe");
             Require(new FileInfo(output).Length>10000,"Complete EXE");
@@ -376,6 +366,7 @@ namespace ScriptLatch.Desktop
                 document.getElementById('empty').dispatchEvent(new DragEvent('drop',{dataTransfer}));
             })()");
             await Wait(async()=>await Local("document.getElementById('entry').value==='entry.cmd'")=="true","Drop");
+            Require(await Local("document.getElementById('folder-output').hidden")=="true","Loose files cannot create a sibling folder");
             await Local("document.getElementById('build').click()");
             Require(await Local("document.getElementById('check-exclude').textContent.includes('secrets.json')")=="true","Preflight exclusions");
             Require(await Local("!document.getElementById('check-external').textContent.includes('secrets.json')")=="true","No excluded files in external list");
@@ -385,6 +376,161 @@ namespace ScriptLatch.Desktop
             await Save("zip",".zip");
             Require(!persisted,"Multi-file save permission was persisted");
             Console.WriteLine("PASS: simulated drop, EXE, external file list and ZIP saved.");
+            await VerifyFolder();
+        }
+
+        private static async Task ResetPack()
+        {
+            await Local("document.getElementById('close').click()");
+            await Wait(async()=>await Local("!document.getElementById('modal').open")=="true","Close output");
+            await Local("document.getElementById('clear').click()");
+        }
+
+        // Real filesystem-backed File objects, in an isolated WebView2 and service.
+        private static async Task SelectFolder(string source,bool drag)
+        {
+            var core=ui.View.CoreWebView2;
+            var json=new JavaScriptSerializer();
+            var files=new[]{source};
+            if(drag) {
+                string point=await Local("(()=>{const d=document.getElementById('empty');d.scrollIntoView({block:'center'});const r=d.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()");
+                var xy=json.Deserialize<double[]>(point);
+                var data=new {items=new object[0],files,dragOperationsMask=1};
+                foreach(var type in new[]{"dragEnter","dragOver","drop"})
+                    await core.CallDevToolsProtocolMethodAsync("Input.dispatchDragEvent",json.Serialize(new {type,x=xy[0],y=xy[1],data}));
+            } else {
+                var doc=json.Deserialize<System.Collections.Generic.Dictionary<string,object>>(await core.CallDevToolsProtocolMethodAsync("DOM.getDocument","{}"));
+                var root=(System.Collections.Generic.IDictionary<string,object>)doc["root"];
+                string node=await core.CallDevToolsProtocolMethodAsync("DOM.querySelector",json.Serialize(new {nodeId=root["nodeId"],selector="#tree"}));
+                int nodeId=json.Deserialize<System.Collections.Generic.Dictionary<string,int>>(node)["nodeId"];
+                await core.CallDevToolsProtocolMethodAsync("DOM.setFileInputFiles",json.Serialize(new {nodeId,files}));
+            }
+            await Wait(async()=>await Local("!document.getElementById('folder-output').hidden && !document.getElementById('build-folder').disabled")=="true",
+                drag?"Real folder drop":"Real folder picker",6000);
+        }
+
+        private static async Task SetAction(string file,string action)
+        {
+            await Local("(()=>{const select=Array.from(document.querySelectorAll('label.file')).find(l=>l.querySelector('span').textContent==='"+file+"').querySelector('select');"+
+                "select.value='"+action+"';select.dispatchEvent(new Event('change',{bubbles:true}))})()");
+        }
+
+        private static async Task BuildFolder(int timeout=35000)
+        {
+            output=null;
+            await Local("document.getElementById('build-folder').click()");
+            await Wait(async()=>await Local("!!document.getElementById('folder-result') || !!document.getElementById('return-pack')")=="true","Directory result",timeout);
+            Require(output==null,"Folder mode must not trigger a separate download");
+            if(await Local("!!document.getElementById('return-pack')")=="true")
+                throw new InvalidOperationException(await Local("document.querySelector('#body p').textContent"));
+        }
+
+        private static async Task VerifyFolder()
+        {
+            await ResetPack();
+            string source=Path.Combine(folder,"工位 测试"), dest=source+"_交付";
+            Directory.CreateDirectory(Path.Combine(source,"媒体","空目录"));
+            Directory.CreateDirectory(dest);
+            File.WriteAllText(Path.Combine(dest,"keep.txt"),"untouched");
+            File.WriteAllText(dest+"_2","existing");
+            string entry=Path.Combine(source,"main.cmd"), media=Path.Combine(source,"媒体","data.bin");
+            string script="@echo off\r\nrem dont-copy-raw-script\r\necho OK>>\"%SCRIPTLATCH_ROOT%\\receipt.txt\"\r\nexit /b 0\r\n";
+            File.WriteAllText(entry,script);
+            File.WriteAllText(media,"original");
+            File.WriteAllText(Path.Combine(source,"settings.json"),"local-only");
+            File.WriteAllBytes(Path.Combine(source,"empty.txt"),new byte[0]);
+            Directory.CreateDirectory(Path.Combine(source,"配置"));
+            Directory.CreateDirectory(Path.Combine(source,".git","empty"));
+            File.WriteAllText(Path.Combine(source,"配置","secrets.json"),"dummy-excluded");
+            File.WriteAllText(Path.Combine(source,"ScriptLatch-授权码.txt"),"dummy-excluded");
+            File.WriteAllText(Path.Combine(source,"omit.txt"),"dummy-excluded");
+            await SelectFolder(source,false);
+            Require(await Local("document.getElementById('build-folder').getBoundingClientRect().bottom<=innerHeight")=="true","Folder action in view");
+            await SetAction("settings.json","encrypt");
+            await SetAction("omit.txt","exclude");
+            Require(await Local("document.getElementById('summary').textContent.includes('排除 3 项')")=="true","Explicit exclusions and automatic exclusions");
+            Require(await Local("document.getElementById('summary').textContent.includes('加密 2 项')")=="true","Protect custom data");
+            await Task.Delay(280);
+            await Snapshot("delivery-ready");
+            await BuildFolder();
+            await Task.Delay(280);
+            await Snapshot("delivery-result");
+            string result=dest+"_3";
+            Require(File.ReadAllText(Path.Combine(dest,"keep.txt"))=="untouched" && File.ReadAllText(dest+"_2")=="existing","Do not replace an existing file or folder");
+            Require(await Local("document.getElementById('folder-result').textContent==='工位 测试_交付_3'")=="true","Numbered output name");
+            Require(Directory.Exists(Path.Combine(result,"媒体","空目录")) && File.Exists(Path.Combine(result,"empty.txt")),"Empty entries preserved");
+            Require(Directory.GetFiles(result,"*",SearchOption.AllDirectories).Length==3 &&
+                !File.Exists(Path.Combine(result,"main.cmd")) && !File.Exists(Path.Combine(result,"settings.json")),"Only the launcher and external files");
+            Require(!Directory.Exists(Path.Combine(result,"配置")) && !Directory.Exists(Path.Combine(result,".git")),"Excluded folder names omitted");
+            output=Path.Combine(result,"工位 测试.exe");
+            Require(!Encoding.ASCII.GetString(File.ReadAllBytes(output)).Contains("dont-copy-raw-script"),"No plaintext script");
+            Require(File.ReadAllText(Path.Combine(result,"媒体","data.bin"))=="original","External data");
+            await Local("document.getElementById('for-product').click();document.getElementById('submit-issue').click()");
+            await Wait(async()=>await Local("!!document.getElementById('tokens')")=="true","Delivery code");
+            string code=(await Local("document.getElementById('tokens').textContent")).Trim('"');
+            Require(await Run(code)==0 && await Run(code)==1,"Run the generated directory once, reject reuse");
+            Require(File.ReadAllLines(Path.Combine(result,"receipt.txt")).Length==1,"Single actual execution");
+            File.WriteAllText(Path.Combine(result,"媒体","data.bin"),"modified");
+            Require(File.ReadAllText(media)=="original" && File.ReadAllText(entry)==script &&
+                Directory.GetFiles(source,"*",SearchOption.AllDirectories).Length==7,"Independent copies; source unchanged");
+            await ResetPack();
+            string scripts=Path.Combine(folder,"脚本目录");
+            Directory.CreateDirectory(scripts);
+            File.WriteAllText(Path.Combine(scripts,"start.cmd"),script);
+            await SelectFolder(scripts,true);
+            await BuildFolder();
+            Require(Directory.GetFiles(scripts+"_交付").Single()==Path.Combine(scripts+"_交付","脚本目录.exe"),"Script-only dropped folder");
+            Console.WriteLine("PASS: real disk-backed folder picker and drag/drop, external data, empty dirs, protected files, isolated copies, collisions, activation + spent code.");
+            await ResetPack();
+            File.WriteAllText(Path.Combine(scripts,".env"),"test-only");
+            await SelectFolder(scripts,false);
+            await SetAction(".env","external");
+            await Local("document.getElementById('build-folder').click()");
+            Require(await Local("document.getElementById('review-files')?.textContent.includes('.env') && document.getElementById('make-exe').disabled")=="true","Plaintext warning before writing");
+            await Local("document.getElementById('edit-files').click()");
+            await Wait(async()=>await Local("!document.getElementById('modal').open")=="true","Back to workbench");
+            Require(!Directory.Exists(scripts+"_交付_2"),"No files after backing out");
+            Require(await Local("document.getElementById('existing').textContent==='选择已有产品'")=="true","Backing out must not select an existing product");
+            await Local("document.getElementById('build-folder').click();document.getElementById('confirmed').click();document.getElementById('make-exe').click()");
+            await Wait(async()=>await Local("!!document.getElementById('folder-result') || !!document.getElementById('return-pack')")=="true","Confirmed external override");
+            Require(await Local("!!document.getElementById('folder-result')")=="true","Reused matching product after confirmation");
+            Require(File.ReadAllText(Path.Combine(scripts+"_交付_2",".env"))=="test-only","Only confirmed override delivered");
+            await ResetPack();
+            await SelectFolder(source,true);
+            File.AppendAllText(media,"-changed");
+            await Local("document.getElementById('build-folder').click()");
+            Require(await Local("document.getElementById('reuse-product')?.textContent.includes('工位 测试')")=="true","Prompt for existing product");
+            await Local("document.getElementById('make-exe').click()");
+            await Wait(async()=>await Local("!!document.getElementById('return-pack')")=="true","Changed input rejected");
+            Require(await Local("document.getElementById('body').textContent.includes('文件已变化')")=="true","Actual changed-file warning");
+            Require(!Directory.Exists(dest+"_4") && !Directory.EnumerateDirectories(folder,".sl-*.partial").Any(),"No partial or stale delivery");
+            Console.WriteLine("PASS: sensitive file confirmation and changed external input rejection.");
+            if(Directory.Exists(Path.Combine(folder,"large"))) await VerifyLarge();
+        }
+
+        private static async Task VerifyLarge()
+        {
+            await ResetPack();
+            string src=Path.Combine(folder,"large"),dest=src+"_交付";
+            await SelectFolder(src,true);
+            await Local(@"(()=>{
+                function interrupt({data}) {
+                    if(data.type!=='progress' || data.percent<1) return;
+                    chrome.webview.removeEventListener('message',interrupt);
+                    document.getElementById('cancel-copy').click();
+                }
+                chrome.webview.addEventListener('message',interrupt);
+                document.getElementById('build-folder').click();
+            })()");
+            await Wait(async()=>await Local("!!document.getElementById('return-pack')")=="true","Cancel during copying",30000);
+            Require(await Local("document.getElementById('body').textContent.includes('已取消复制')")=="true","Cancelled explicitly");
+            Require(!Directory.Exists(dest) && !Directory.EnumerateDirectories(folder,".sl-*.partial").Any(),"No partial copy after interruption");
+            await Local("document.getElementById('return-pack').click()");
+            await Wait(async()=>await Local("!document.getElementById('modal').open")=="true","Close interruption");
+            await BuildFolder(300000);
+            Require(new FileInfo(Path.Combine(dest,"media.bin")).Length==15L*1024*1024*1024+37,"64-bit file length");
+            Require(File.Exists(Path.Combine(dest,"large.exe")) && !File.Exists(Path.Combine(dest,"run.cmd")),"Protected entry and launcher");
+            Console.WriteLine("PASS: cancel after real progress, cleanup, retry the same selection, 15 GiB + 37 bytes.");
         }
 
         private static Task<int> Run(string key)

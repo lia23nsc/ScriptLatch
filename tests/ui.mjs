@@ -224,6 +224,7 @@ try {
   writeFileSync(join(project,'do-not-ship.txt'),'excluded-test-canary')
   await page.locator('#tree').setInputFiles(project)
   await page.locator('#selection').waitFor()
+  assert.ok(await page.locator('#folder-output').isHidden(),'Browser sessions cannot create a sibling directory')
   assert.equal(await page.locator('#entry').inputValue(),'')
   assert.equal(await page.locator('#build').isEnabled(),false)
   assert.equal(await page.locator('#name').isVisible(),true)

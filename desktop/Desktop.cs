@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
+using System.Threading;
 using System.Threading.Tasks;
+using System.Web.Script.Serialization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Markup;
@@ -41,6 +43,8 @@ namespace ScriptLatch.Desktop
         private readonly Func<string,string> chooseFile;
         private readonly HashSet<CoreWebView2DownloadOperation> saving=new HashSet<CoreWebView2DownloadOperation>();
         private LocalService server;
+        private CancellationTokenSource copying;
+        private string lastDelivery;
         private int generation;
         private bool closed,changing;
         private const string Title="ScriptLatch Community";
@@ -96,6 +100,11 @@ namespace ScriptLatch.Desktop
             retry.Click+=(s,e)=>Open(Local);
             Window.Loaded+=(s,e)=>Open(!preferences.UseServer);
             Window.Closing+=(s,e)=>{
+                if(copying!=null) {
+                    e.Cancel=true;
+                    Status("请等待完成或先取消复制",Brushes.DarkOrange);
+                    return;
+                }
                 if(saving.Count>0) e.Cancel=MessageBox.Show(Window,"文件仍在保存，退出会中断保存。确定退出吗？",
                     Title,MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes;
             };
@@ -123,7 +132,7 @@ namespace ScriptLatch.Desktop
 
         private void Forget()
         {
-            if(saving.Count>0) {Status("请等待文件保存完成",Brushes.DarkOrange);return;}
+            if(copying!=null || saving.Count>0) {Status("请等待文件保存完成",Brushes.DarkOrange);return;}
             try {account.Forget();}
             catch(Exception) {Status("无法清除保存的登录",Brushes.Firebrick);return;}
             Open(false);
@@ -139,7 +148,7 @@ namespace ScriptLatch.Desktop
         private async void Change(bool local,bool configure=false)
         {
             if (closed || changing) return;
-            if(saving.Count>0) {Status("请等待文件保存完成",Brushes.DarkOrange);return;}
+            if(copying!=null || saving.Count>0) {Status("请等待文件保存完成",Brushes.DarkOrange);return;}
             changing=true;
             int id=generation;
             try {
@@ -177,6 +186,8 @@ namespace ScriptLatch.Desktop
         private void Release()
         {
             Ready=false;
+            if(copying!=null) copying.Cancel();
+            lastDelivery=null;
             saving.Clear();
             if(View!=null) {
                 var previous=View;
@@ -239,12 +250,14 @@ namespace ScriptLatch.Desktop
                 var browser=new WebView2 {Visibility=Visibility.Hidden,AllowExternalDrop=true};
                 View=browser;
                 surface.Children.Add(browser);
-                var profile=Path.Combine(data,"Desktop",local?"Local":account.Profile);
+                // Keep bundled pages separate from any previously hosted web console.
+                var profile=Path.Combine(data,"Desktop","Bundled",local?"Local":account.Profile);
                 var environment=await CoreWebView2Environment.CreateAsync(null,profile);
                 if(closed || id!=generation) return;
                 await browser.EnsureCoreWebView2Async(environment);
                 if(closed || id!=generation) return;
                 var core=browser.CoreWebView2;
+                UseInstalledConsole(core,environment,root,Origin);
                 Restrict(core,id);
                 bool first=true;
                 core.NavigationCompleted+=async (sender,e)=>{
@@ -259,6 +272,8 @@ namespace ScriptLatch.Desktop
                             Fail(id,failure);
                             return;
                         }
+                        if(closed || id!=generation) return;
+                        await core.ExecuteScriptAsync("window.dispatchEvent(new Event('scriptlatch-desktop'))");
                         if(closed || id!=generation) return;
                         bool automatic=false, attempted=!local && first && (supplied!=null || account.Saved);
                         first=false;
@@ -301,13 +316,100 @@ namespace ScriptLatch.Desktop
                 uri.GetLeftPart(UriPartial.Authority)==origin && uri.PathAndQuery=="/";
         }
 
+        // Only installed assets can use the disk bridge. Keep API calls on the selected service.
+        internal static void UseInstalledConsole(CoreWebView2 core,CoreWebView2Environment env,string root,string origin)
+        {
+            core.AddWebResourceRequestedFilter(origin+"/*",CoreWebView2WebResourceContext.All,
+                CoreWebView2WebResourceRequestSourceKinds.Document);
+            core.WebResourceRequested+=(s,e)=>{
+                string uri=e.Request.Uri;
+                if(!uri.StartsWith(origin+"/",StringComparison.Ordinal)) return;
+                string route=new Uri(uri).AbsolutePath;
+                if(e.Request.Method=="POST" && (route=="/api/open" || route.StartsWith("/api/admin/",StringComparison.Ordinal))) return;
+                string name,type;
+                switch(route) {
+                    case "/": name="index.html";type="text/html; charset=utf-8";break;
+                    case "/style.css": name="style.css";type="text/css; charset=utf-8";break;
+                    case "/app.js": name="app.js";type="text/javascript; charset=utf-8";break;
+                    case "/mark.svg": name="mark.svg";type="image/svg+xml";break;
+                    case "/launcher.bin": name="launcher.bin";type="application/octet-stream";break;
+                    default: e.Response=env.CreateWebResourceResponse(null,404,"Missing","");return;
+                }
+                try {
+                    var content=new MemoryStream(File.ReadAllBytes(Path.Combine(root,"public",name)));
+                    e.Response=env.CreateWebResourceResponse(content,200,"OK","Content-Type: "+type+
+                        "\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer"+
+                        "\r\nContent-Security-Policy: default-src 'none'; connect-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; frame-ancestors 'none'; form-action 'none'; base-uri 'none'");
+                } catch(Exception) { e.Response=env.CreateWebResourceResponse(null,500,"Missing local asset",""); }
+            };
+        }
+
+        private async void FolderMessage(CoreWebView2 core,int id,CoreWebView2WebMessageReceivedEventArgs e)
+        {
+            if(closed || id!=generation || !Ready || !Trusted(e.Source,Origin) || !Trusted(core.Source,Origin)) return;
+            var json=new JavaScriptSerializer();
+            Action<object> reply=value=>{
+                if(closed || id!=generation || !Ready) return;
+                try {if(Trusted(core.Source,Origin)) core.PostWebMessageAsJson(json.Serialize(value));}
+                catch(InvalidOperationException) { }
+            };
+            CancellationTokenSource job=null;
+            string error=null;
+            try {
+                string message=e.TryGetWebMessageAsString();
+                if(message=="cancel-folder") {if(copying!=null) copying.Cancel();return;}
+                if(message=="open-folder") {
+                    try {
+                        if(lastDelivery==null) return;
+                        DeliveryFolder.CheckDirectory(lastDelivery);
+                        Process.Start(new ProcessStartInfo(lastDelivery){UseShellExecute=true});
+                    } catch(Exception) {Status("无法打开交付目录",Brushes.Firebrick);}
+                    return;
+                }
+                if(copying!=null) throw new InvalidDataException("请等待上一次交付完成后再试。");
+                if(changing || saving.Count>0) throw new InvalidDataException("请等待当前操作完成后再试。");
+                var objects=e.AdditionalObjects;
+                if(objects==null || objects.Count==0 || objects.Count>10000) throw new InvalidDataException("请重新选择一个本地文件夹。");
+                var paths=new string[objects.Count];
+                for(int n=0;n<paths.Length;n++) {
+                    var file=objects[n] as CoreWebView2File;
+                    if(file==null) throw new InvalidDataException("无法读取项目文件。");
+                    paths[n]=file.Path;
+                }
+                copying=job=new CancellationTokenSource();
+                lastDelivery=null;
+                Status("正在生成交付文件夹",Brushes.RoyalBlue);
+                var progress=new Progress<int>(percent=>{
+                    if(copying==job) reply(new {type="progress",percent});
+                });
+                string dest=await Task.Run(()=>DeliveryFolder.Write(message,paths,Path.Combine(root,"public","launcher.bin"),
+                    job.Token,((IProgress<int>)progress).Report));
+                if(id!=generation || closed) return;
+                lastDelivery=dest;
+                Status("交付文件夹已生成",Brushes.RoyalBlue);
+                reply(new {type="delivery",folder=Path.GetFileName(dest)});
+            } catch(OperationCanceledException) { error="已取消复制，原目录保持不变。"; }
+              catch(InvalidDataException ex) { error=ex.Message; }
+              catch(UnauthorizedAccessException) { error="没有读写权限，请确认原文件夹旁可以新建目录。"; }
+              catch(PathTooLongException) { error="目录路径太长，请把项目放在较短的路径下再试。"; }
+              catch(Exception) { error="无法生成交付目录，请检查文件占用、目录名称和剩余空间后重试。"; }
+            finally {
+                if(job!=null) {copying=null;job.Dispose();}
+            }
+            if(error!=null && id==generation && !closed) {
+                Status("未生成交付文件夹",Brushes.DarkOrange);
+                reply(new {type="delivery",error});
+            }
+        }
+
         private void Restrict(CoreWebView2 core,int id)
         {
             core.Profile.IsPasswordAutosaveEnabled=false;
             core.Profile.IsGeneralAutofillEnabled=false;
             var settings=core.Settings;
             settings.AreHostObjectsAllowed=false;
-            settings.IsWebMessageEnabled=false;
+            settings.IsWebMessageEnabled=true;
+            core.WebMessageReceived+=(s,e)=>FolderMessage(core,id,e);
             settings.AreDevToolsEnabled=false;
             settings.AreDefaultContextMenusEnabled=false;
             settings.AreBrowserAcceleratorKeysEnabled=false;
