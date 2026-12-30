@@ -83,15 +83,16 @@
                     <circle cx="215" cy="42" r="3.4" fill="#98bbff"/><circle cx="41" cy="99" r="2.4" fill="#6798ff"/>
                   </svg>
                 </div>
-                <h3>拖入脚本或文件夹</h3>
-                <p>支持 Python、PowerShell 和批处理脚本</p>
+                <h3>拖入文件夹、ZIP 或脚本</h3>
+                <p>自动查找 Python、PowerShell 和批处理入口</p>
                 <div class="actions choose">
-                  <button class="btn primary" id="files"><i data-lucide="file-code-2"></i>选择文件</button>
+                  <button class="btn primary" id="files"><i data-lucide="file-code-2"></i>选择文件或 ZIP</button>
                   <button class="btn" id="folder"><i data-lucide="folder-open"></i>选择文件夹</button>
                 </div>
               </div>
               <div hidden id="selection">
                 <div class="row"><strong id="folder-name"></strong><small id="summary" aria-live="polite"></small></div>
+                <p id="source-note" hidden></p>
                 <div class="row file-tools">
                   <input id="file-query" type="search" placeholder="查找文件或目录" aria-label="查找文件">
                   <select id="file-scope" aria-label="按交付方式筛选">
@@ -119,6 +120,7 @@
             <label class="field" for="entry">入口脚本
               <select id="entry" disabled><option value="">请先选择脚本</option></select>
             </label>
+            <p id="entry-tip" hidden></p>
             <fieldset class="field">
               <legend>授权模式</legend>
               <div class="modes" id="modes">
@@ -128,6 +130,9 @@
               <p id="mode-tip"></p>
             </fieldset>
             <div class="spacer"></div>
+            <div id="preflight" role="status" hidden>
+              <strong id="check-title"></strong><span id="check-info"></span>
+            </div>
             <div class="row output"><span id="filename">等待选择文件</span><span id="size"></span></div>
             <div id="folder-output" hidden>
               <button class="btn primary wide" id="build-folder" disabled><i data-lucide="folder-open"></i>生成客户交付文件夹</button>

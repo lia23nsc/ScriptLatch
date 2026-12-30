@@ -355,6 +355,7 @@ namespace ScriptLatch.Desktop
             };
             CancellationTokenSource job=null;
             string error=null;
+            int inspection=0, split=-1;
             try {
                 string message=e.TryGetWebMessageAsString();
                 if(message=="cancel-folder") {if(copying!=null) copying.Cancel();return;}
@@ -365,6 +366,10 @@ namespace ScriptLatch.Desktop
                         Process.Start(new ProcessStartInfo(lastDelivery){UseShellExecute=true});
                     } catch(Exception) {Status("无法打开交付目录",Brushes.Firebrick);}
                     return;
+                }
+                if(message.StartsWith("inspect:",StringComparison.Ordinal)) {
+                    split=message.IndexOf('\n');
+                    if(split<9 || !Int32.TryParse(message.Substring(8,split-8),out inspection) || inspection<=0) return;
                 }
                 if(copying!=null) throw new InvalidDataException("请等待上一次交付完成后再试。");
                 if(changing || saving.Count>0) throw new InvalidDataException("请等待当前操作完成后再试。");
@@ -377,6 +382,11 @@ namespace ScriptLatch.Desktop
                     paths[n]=file.Path;
                 }
                 copying=job=new CancellationTokenSource();
+                if(inspection>0) {
+                    var details=await Task.Run(()=>DeliveryFolder.Preflight(message.Substring(split+1),inspection,paths,job.Token));
+                    reply(details);
+                    return;
+                }
                 lastDelivery=null;
                 Status("正在生成交付文件夹",Brushes.RoyalBlue);
                 var progress=new Progress<int>(percent=>{
@@ -390,13 +400,16 @@ namespace ScriptLatch.Desktop
                 reply(new {type="delivery",folder=Path.GetFileName(dest)});
             } catch(OperationCanceledException) { error="已取消复制，原目录保持不变。"; }
               catch(InvalidDataException ex) { error=ex.Message; }
-              catch(UnauthorizedAccessException) { error="没有读写权限，请确认原文件夹旁可以新建目录。"; }
+              catch(UnauthorizedAccessException) { error="没有读写权限，请确认项目可以读取且旁边可以新建目录。"; }
+              catch(FileNotFoundException) { error="项目文件已移走，请检查同步状态并重新导入。"; }
+              catch(DirectoryNotFoundException) { error="项目文件夹已变化，请重新导入。"; }
               catch(PathTooLongException) { error="目录路径太长，请把项目放在较短的路径下再试。"; }
-              catch(Exception) { error="无法生成交付目录，请检查文件占用、目录名称和剩余空间后重试。"; }
+              catch(Exception) { error=inspection>0?"项目检查失败，请确认文件已下载到本机，且没有被其他程序占用。":"无法生成交付目录，请检查文件占用、目录名称和剩余空间后重试。"; }
             finally {
                 if(job!=null) {copying=null;job.Dispose();}
             }
             if(error!=null && id==generation && !closed) {
+                if(inspection>0) {reply(new {type="inspected",id=inspection,error});return;}
                 Status("未生成交付文件夹",Brushes.DarkOrange);
                 reply(new {type="delivery",error});
             }

@@ -90,10 +90,10 @@ if ($Desktop) {
         '/reference:Microsoft.Web.WebView2.Core.dll,Microsoft.Web.WebView2.Wpf.dll,System.Security.dll,System.Web.Extensions.dll',
         '/resource:artifacts\Mark.png,Mark.png','/resource:artifacts\toolkit.sha256,Cloudflare.sha256',
         '/reference:System.IO.Compression.dll,System.IO.Compression.FileSystem.dll','/resource:desktop\ServerWindow.xaml,Server.xaml',
-        'desktop\ServerWindow.cs','desktop\GatewayPanel.cs','desktop\CommunitySettings.cs','desktop\CloudDeployment.cs','desktop\DeliveryFolder.cs','artifacts\Version.cs',
+        'desktop\ServerWindow.cs','desktop\GatewayPanel.cs','desktop\CommunitySettings.cs','desktop\CloudDeployment.cs','desktop\DeliveryFolder.cs','desktop\ProjectFiles.cs','desktop\ArchiveFiles.cs','artifacts\Version.cs',
         '/resource:desktop\Window.xaml,Desktop.xaml','desktop\Desktop.cs','desktop\LocalService.cs','desktop\AdminLogin.cs')
     & $compiler /target:winexe '/out:dist\ScriptLatch Community.exe' @flags
     if ($LASTEXITCODE) { throw 'Desktop compile failed' }
-    & $compiler /target:exe /out:dist\DesktopTests.exe /main:ScriptLatch.Desktop.DesktopTests @flags tests\DesktopTests.cs
+    & $compiler /target:exe /out:dist\DesktopTests.exe /main:ScriptLatch.Desktop.DesktopTests @flags tests\DesktopTests.cs tests\ProjectTests.cs
     if ($LASTEXITCODE) { throw 'Desktop test compile failed' }
 }

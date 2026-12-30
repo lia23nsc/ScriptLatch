@@ -15,7 +15,7 @@ using Microsoft.Web.WebView2.Wpf;
 namespace ScriptLatch.Desktop
 {
     // Separate executable, never distributed. Drive a real WebView2 with a disposable service.
-    internal static class DesktopTests
+    internal static partial class DesktopTests
     {
         private static string output,folder;
         private static Desktop ui;
@@ -387,7 +387,7 @@ namespace ScriptLatch.Desktop
         }
 
         // Real filesystem-backed File objects, in an isolated WebView2 and service.
-        private static async Task SelectFolder(string source,bool drag)
+        private static async Task SelectFolder(string source,bool drag,bool invalid=false)
         {
             var core=ui.View.CoreWebView2;
             var json=new JavaScriptSerializer();
@@ -401,9 +401,13 @@ namespace ScriptLatch.Desktop
             } else {
                 var doc=json.Deserialize<System.Collections.Generic.Dictionary<string,object>>(await core.CallDevToolsProtocolMethodAsync("DOM.getDocument","{}"));
                 var root=(System.Collections.Generic.IDictionary<string,object>)doc["root"];
-                string node=await core.CallDevToolsProtocolMethodAsync("DOM.querySelector",json.Serialize(new {nodeId=root["nodeId"],selector="#tree"}));
+                string node=await core.CallDevToolsProtocolMethodAsync("DOM.querySelector",json.Serialize(new {nodeId=root["nodeId"],selector=Directory.Exists(source)?"#tree":"#source"}));
                 int nodeId=json.Deserialize<System.Collections.Generic.Dictionary<string,int>>(node)["nodeId"];
                 await core.CallDevToolsProtocolMethodAsync("DOM.setFileInputFiles",json.Serialize(new {nodeId,files}));
+            }
+            if(invalid) {
+                await Wait(async()=>await Local("document.getElementById('preflight').dataset.kind==='blocked' && document.getElementById('build').disabled")=="true","Invalid project diagnosis");
+                return;
             }
             await Wait(async()=>await Local("!document.getElementById('folder-output').hidden && !document.getElementById('build-folder').disabled")=="true",
                 drag?"Real folder drop":"Real folder picker",6000);
@@ -506,6 +510,7 @@ namespace ScriptLatch.Desktop
             Require(!Directory.Exists(dest+"_4") && !Directory.EnumerateDirectories(folder,".sl-*.partial").Any(),"No partial or stale delivery");
             Console.WriteLine("PASS: sensitive file confirmation and changed external input rejection.");
             if(Directory.Exists(Path.Combine(folder,"large"))) await VerifyLarge();
+            await VerifyZip();
         }
 
         private static async Task VerifyLarge()

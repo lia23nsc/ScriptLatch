@@ -3,6 +3,7 @@ import {copyFileSync,existsSync,linkSync,mkdirSync,readFileSync,readdirSync,trun
 import {execFileSync} from 'node:child_process'
 import {join,resolve} from 'node:path'
 import {chromium} from 'playwright-core'
+import {BlobReader,Uint8ArrayWriter,ZipReader,ZipWriter} from '@zip.js/zip.js/lib/zip-core.js'
 import {start,workspace,run,until} from './support.mjs'
 
 const dir=resolve('artifacts','screens')
@@ -263,6 +264,40 @@ try {
   const zipped=await run(fromZip,newKey)
   assert.equal(zipped.exit,0,zipped.output)
   assert.equal(readFileSync(join(extract,'output.txt'),'utf8').trim(),'ZIP')
+  await click('clear')
+  const beforeImport=mutations
+  const projectZip=join(privacy,'普通压缩包.zip')
+  const writer=new ZipWriter(new Uint8ArrayWriter(),{useWebWorkers:false})
+  for(const [name,contents] of [['安装.cmd','@exit /b 0'],['helper.ps1','# private-test-canary'],
+    ['.env.local','excluded-test-canary'],['data/info.txt','external data']])
+    await writer.add('归档工具/'+name,new BlobReader(new Blob([contents])))
+  writeFileSync(projectZip,await writer.close())
+  await page.locator('#source').setInputFiles([projectZip,archive])
+  await page.locator('#preflight[data-kind=blocked]').waitFor()
+  assert.match(await page.locator('#check-info').textContent(),/多个 ZIP/)
+  assert.ok(await page.locator('#build').isDisabled())
+  await page.locator('#source').setInputFiles(projectZip)
+  await page.locator('#source-note').waitFor()
+  assert.equal(await page.locator('#entry').inputValue(),'安装.cmd')
+  assert.equal(await action('.env.local').inputValue(),'exclude')
+  assert.ok(await page.locator('#folder-output').isHidden())
+  assert.equal(mutations,beforeImport,'No new products or builds during local ZIP preflight')
+  await view('zip-import-mobile',360,800)
+  await click('build')
+  assert.match(await page.locator('#check-exclude').textContent(),/\.env\.local/)
+  const [launcher]=await Promise.all([page.waitForEvent('download'),click('make-exe')])
+  const [result]=await Promise.all([page.waitForEvent('download'),click('zip')])
+  const reader=new ZipReader(new BlobReader(new Blob([readFileSync(await result.path())])),{useWebWorkers:false})
+  try {
+    const entries=await reader.getEntries()
+    assert.deepEqual(entries.map(e=>e.filename),['归档工具.exe','data/info.txt'])
+    const bytes=async e=>Buffer.from(await e.getData(new Uint8ArrayWriter(),{checkCrc32:true}))
+    assert.deepEqual(await bytes(entries[0]),readFileSync(await launcher.path()))
+    assert.equal((await bytes(entries[1])).toString(),'external data')
+  } finally {await reader.close()}
+  await click('close')
+  await page.locator('#modal').waitFor({state:'hidden'})
+  console.log('ZIP import passed: ambiguity, mobile preflight, recommended entry, private exclusions and verified ZIP export')
   await click('logout')
   await page.locator('#login').waitFor()
   await view('login',390,844)

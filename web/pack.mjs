@@ -83,11 +83,36 @@ export async function delivery({filename,output,files,writable,progress,signal})
   })
   let offset=0
   try {
-    for (const {path,file} of entries) {
+    for (const {path,file,zip:source} of entries) {
       signal?.throwIfAborted()
-      await zip.add(path,new BlobReader(file),{
-        onprogress:n=>{progress?.((offset+n)/total)}
-      })
+      const options={onprogress:n=>{progress?.((offset+n)/total)}}
+      if(!source) await zip.add(path,new BlobReader(file),options)
+      else {
+        // Stream one external member straight into the delivery ZIP. The compressed
+        // project and external installers are never materialised as a single Blob.
+        let seen=0
+        const pipe=new TransformStream({transform(chunk,controller) {
+          seen+=chunk.length
+          if(seen>file.size) throw Error('ZIP 内文件长度不符')
+          controller.enqueue(chunk)
+        }})
+        const abort=new AbortController()
+        const stop=()=>abort.abort()
+        signal?.addEventListener('abort',stop,{once:true})
+        const transfers=[]
+        try {
+          transfers.push(source.getData(pipe.writable,{checkCrc32:true,useWebWorkers:false,signal:abort.signal}))
+          transfers.push(zip.add(path,pipe.readable,{...options,signal:abort.signal}))
+          await Promise.all(transfers)
+          if(seen!==file.size) throw Error('ZIP 内文件长度不符')
+        } catch {
+          stop()
+          // The ZIP writer can still hold the destination lock after a reader error.
+          await Promise.allSettled(transfers)
+          signal?.throwIfAborted()
+          throw Error('外置文件读取或写入失败，请检查 ZIP 和磁盘空间。文件为 '+path)
+        } finally {signal?.removeEventListener('abort',stop)}
+      }
       offset+=file.size
     }
     return await zip.close()

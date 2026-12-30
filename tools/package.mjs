@@ -30,16 +30,16 @@ const bin=[...appFiles,'local.mjs','schema.sql','runtime/node.exe','runtime/LICE
   ...['index.html','style.css','mark.svg','app.js','launcher.bin','LICENSE.txt','THIRD_PARTY.txt'].map(n=>'public/'+n)]
 const source=['.gitignore','README.md','LICENSE','THIRD_PARTY.md','package.json','package-lock.json']
 for (const [directory,files] of Object.entries({
-  desktop:'AdminLogin.cs CloudDeployment.cs CommunitySettings.cs DeliveryFolder.cs Desktop.cs GatewayPanel.cs ServerWindow.cs ServerWindow.xaml LocalService.cs Window.xaml Setup.wxs',
+  desktop:'AdminLogin.cs CloudDeployment.cs CommunitySettings.cs DeliveryFolder.cs ProjectFiles.cs ArchiveFiles.cs Desktop.cs GatewayPanel.cs ServerWindow.cs ServerWindow.xaml LocalService.cs Window.xaml Setup.wxs',
   'examples/installation':'check-install.cmd',
   docs:'activation.md deploy.md quickstart.txt desktop.txt preview.png delivery.png demo.gif',
   gateway:'activation.js check.js index.html netlify.toml site.css',
   server:'activation.mjs api.mjs crypto.mjs keys.mjs local.mjs schema.sql worker.mjs',
   windows:'Device.cs Manager.cs Package.cs Runner.cs Scripts.cs Session.cs Shell.cs Shell.xaml',
-  web:'app.mjs index.html mark.svg pack.mjs style.css',
+  web:'app.mjs index.html mark.svg pack.mjs project.mjs style.css',
   tools:'build.mjs cloud.mjs cloud-core.mjs community-cloud.mjs deploy-desktop.mjs gateway.mjs gateway-session.mjs gateway-switch.mjs netlify-cli.mjs netlify-gateway.mjs toolkit.mjs windows.ps1 package.mjs runtime.mjs test-desktop.mjs version.mjs',
   'tools/netlify':'package.json package-lock.json',
-  tests:'DesktopTests.cs Dialogs.cs community.test.mjs delivery.test.mjs gateway-fixture.mjs gateway.test.mjs netlify.test.mjs service.test.mjs support.mjs ui.mjs windows.test.mjs wrangler-fixture.cjs zip64.mjs'
+  tests:'DesktopTests.cs ProjectTests.cs Dialogs.cs community.test.mjs delivery.test.mjs gateway-fixture.mjs gateway.test.mjs netlify.test.mjs project.test.mjs service.test.mjs support.mjs ui.mjs windows.test.mjs wrangler-fixture.cjs zip64.mjs'
 })) {
   for (const file of files.split(' ')) source.push(directory+'/'+file)
 }
