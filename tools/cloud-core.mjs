@@ -3,7 +3,7 @@ import {copyFileSync,existsSync,mkdirSync,readFileSync,readdirSync,writeFileSync
 import {join,resolve} from 'node:path'
 import assert from 'node:assert/strict'
 import {newSecrets} from '../server/keys.mjs'
-import {activationOrigin} from '../server/activation.mjs'
+import {activationOrigin,verifiedDirect} from '../server/activation.mjs'
 
 export const staticFiles=['index.html','app.js','style.css','mark.svg','launcher.bin','LICENSE.txt','THIRD_PARTY.txt']
 export const validName=name=>typeof name==='string' && /^[a-z][a-z0-9-]{1,46}[a-z0-9]$/.test(name)
@@ -13,16 +13,21 @@ export function workerProject(root,name,dist=resolve('dist')) {
   assert.ok(validName(name),'无效的 Worker 名称')
   const config=join(root,'wrangler.json'), keys=join(root,'secrets.json'), script=join(root,'worker.mjs')
   const schema=join(dist,'schema.sql'),destination=join(root,'public'),database=name+'-licenses'
-  function configuration(id,activation,account) {
+  function configuration(id,activation,account,route) {
     const settings={name,main:'worker.mjs',compatibility_date:'2026-09-01',workers_dev:true,preview_urls:false,
       assets:{directory:'./public',binding:'ASSETS',run_worker_first:true},
       d1_databases:id?[{binding:'DB',database_name:database,database_id:id}]:[]}
-    if(activation) settings.vars={ACTIVATION_ORIGIN:activationOrigin(activation)}
+    if(activation) {
+      const gateway=activationOrigin(activation)
+      settings.vars={ACTIVATION_ORIGIN:gateway}
+      if(verifiedDirect(gateway,route)?.startsWith('https://'+name+'.'))
+        settings.vars.VERIFIED_ACTIVATION_ROUTE=route
+    }
     if(account) settings.account_id=account
     return settings
   }
-  function configure(id,activation,account) {
-    writeFileSync(config,JSON.stringify(configuration(id,activation,account),null,2))
+  function configure(id,activation,account,route) {
+    writeFileSync(config,JSON.stringify(configuration(id,activation,account,route),null,2))
   }
   async function init({local=false,account}={}) {
     mkdirSync(root,{recursive:true})
@@ -40,7 +45,7 @@ export function workerProject(root,name,dist=resolve('dist')) {
     const db=settings.d1_databases?.[0]
     if(db) validateDatabase(db)
     // Never run custom build commands or upload arbitrary files from the operator's directory.
-    configure(db?.database_id,settings.vars?.ACTIVATION_ORIGIN,settings.account_id)
+    configure(db?.database_id,settings.vars?.ACTIVATION_ORIGIN,settings.account_id,settings.vars?.VERIFIED_ACTIVATION_ROUTE)
     mkdirSync(destination,{recursive:true})
     for(const file of staticFiles) copyFileSync(join(dist,'public',file),join(destination,file))
     copyFileSync(join(dist,'worker.mjs'),script)
@@ -60,7 +65,7 @@ export function workerProject(root,name,dist=resolve('dist')) {
     }
     const db=json(config).d1_databases?.[0]
     validateDatabase(db)
-    configure(db.database_id,settings.vars?.ACTIVATION_ORIGIN,settings.account_id)
+    configure(db.database_id,settings.vars?.ACTIVATION_ORIGIN,settings.account_id,settings.vars?.VERIFIED_ACTIVATION_ROUTE)
     stage('schema')
     await run('d1','execute','DB','--remote','--file',schema,'--yes')
     stage('publish')

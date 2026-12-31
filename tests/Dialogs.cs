@@ -97,12 +97,21 @@ class Dialogs
         var app=new Application();
         SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(app.Dispatcher));
         app.ShutdownMode=ShutdownMode.OnExplicitShutdown;
-        TestManager(args[0],args[3]);
+        bool routes=args[0]=="--routes";
+        if(!routes) TestManager(args[0],args[3]);
         var a=Assembly.LoadFrom(args[1]);
         var pkg=Activator.CreateInstance(a.GetType("ScriptLatch.Package",true),new object[]{args[2]});
         var info=pkg.GetType().GetField("Info").GetValue(pkg);
         using (var session=(IDisposable)Activator.CreateInstance(a.GetType("ScriptLatch.Session",true),new object[]{pkg})) {
             var form=MakeWindow(a,"Runner",info,session);
+            if(routes) {
+                var address=((TextBlock)form.FindName("Address")).Text;
+                if(address!="直连  "+args[3]+"\n备用  "+args[4]) throw new Exception("Unexpected routes");
+                Render(form,"route-client");
+                form.Close();
+                app.Shutdown();
+                return;
+            }
             Render(form,"client");
             var code=(TextBox)form.FindName("Code");
             code.Text=Console.ReadLine();

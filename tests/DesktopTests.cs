@@ -203,7 +203,8 @@ namespace ScriptLatch.Desktop
                     Require(primary.Content.ToString()=="授权并切换" && address.IsReadOnly,"Separate Cloudflare consent");
                     Click(window,"Primary");
                     await Wait(()=>Task.FromResult(primary.IsEnabled),"Verify Worker switch");
-                    Require(message.Text.Contains("测试包地址") && !address.IsReadOnly && gateway.Origin==null,"No admin origin switch");
+                    Require(message.Text.Contains("双线路") && message.Text.Contains("优先直连") &&
+                        !address.IsReadOnly && gateway.Origin==null,"Verified routes without changing the admin origin");
                     Click(window,"CheckGateway");
                     await Wait(()=>Task.FromResult(primary.IsEnabled),"Direct check");
                     Require(message.Text.Contains("未测试真实激活") && message.Text.Contains("27 毫秒"),"Check accurately labelled");

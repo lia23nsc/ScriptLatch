@@ -108,7 +108,7 @@
         </StackPanel>
         <StackPanel x:Name="GatewayPanel" Visibility="Collapsed">
           <TextBlock Text="Netlify 客户网关" FontWeight="SemiBold" FontSize="18"/>
-          <TextBlock Text="管理服务域名会公开。激活码和设备证明经 Netlify 转发，管理令牌只发给原管理服务。" Style="{StaticResource Hint}" Margin="0,5,0,8"/>
+          <TextBlock Text="管理服务域名会公开。走备用线路时，Netlify 会转发激活码和设备证明。管理令牌只发给原服务。" Style="{StaticResource Hint}" Margin="0,5,0,8"/>
           <Border Background="#F2F6FF" Padding="13,10" CornerRadius="8">
             <StackPanel>
               <TextBlock x:Name="GatewayIssuer" Foreground="#234CA4" FontWeight="SemiBold"/>

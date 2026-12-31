@@ -45,7 +45,7 @@ namespace ScriptLatch
         // An explicit console workflow for operators who need the interpreter's exit code.
         private static int Terminal(Manifest info, Session s)
         {
-            Console.WriteLine("{0} | {1} | {2}",info.name,info.entry,info.server);
+            Console.WriteLine("{0} | {1} | {2}",info.name,info.entry,info.Addresses);
             Console.WriteLine("Stage: "+s.Stage);
             Console.WriteLine("确认来源可信后输入 RUN 继续，或输入 REQUEST 申请重装");
             var choice=Console.ReadLine();
@@ -78,7 +78,7 @@ namespace ScriptLatch
             bool busy=false,review=false;
             ui.Heading.Text=info.name;
             ui.Badge.Text=info.mode=="once"?"一次安装":"本机许可";
-            ui.Address.Text=info.server;
+            ui.Address.Text=info.Addresses;
             ui.Entry.Text="入口  "+info.entry+"   ·   外置文件 "+info.assets.Length+" 个";
             ui.Window.Closing+=(sender,e)=>{ if (busy) e.Cancel=true; };
             s.Progress=text=>ui.Status(text);

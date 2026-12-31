@@ -187,7 +187,7 @@ namespace ScriptLatch.Desktop
                 primary.Content=retry?"重新检测":"授权并切换";
                 primary.IsEnabled=true;
                 Status(retry?GatewayMessage(notice.phase,true):
-                    "网关和 3 个接口已通过自检，未消耗授权码。继续将授权 Cloudflare 并更新此管理服务的新包地址。",retry);
+                    "自检通过。继续将授权 Cloudflare。新 EXE 会显示 Worker 地址，优先直连，网络故障时改用 Netlify。",retry);
                 return;
             }
             if(notice.kind!="ready") throw new InvalidDataException();
@@ -200,7 +200,7 @@ namespace ScriptLatch.Desktop
                 Label("GatewayHint").Text="此服务没有匹配的本机部署记录。请备份配置，在服务端把 ACTIVATION_ORIGIN 设为下方地址并重新部署。";
                 Status("网关已连通，管理服务未修改。请重新打包，核对客户激活地址，再用测试码验证。旧包地址不变。");
             } else if(notice.phase=="switched")
-                Status("已切换，测试包地址核对通过。旧包不会更新，请重新打包并在客户网络用测试码验证。");
+                Status("测试包双线路已核对。新包优先直连，故障时用 Netlify。旧包不变，请在客户网络用测试码验证。");
             else throw new InvalidDataException();
         }
 

@@ -16,9 +16,12 @@ namespace ScriptLatch
     public class Manifest
     {
         public int v;
-        public string product, name, mode, build, server, entry;
+        public string product, name, mode, build, server, direct, entry;
         public PublicPoint publicKey;
         public Asset[] assets;
+        public string Addresses {
+            get { return direct==null ? server : "直连  "+direct+"\n备用  "+server; }
+        }
     }
     public class Header { public string alg, enc, zip; public Manifest sl; }
     public class Permit { public int v; public string product, mode, build, device, attempt, wrapped; }
@@ -60,11 +63,19 @@ namespace ScriptLatch
                 !Uri.TryCreate(Info.server, UriKind.Absolute, out server) ||
                 server.GetLeftPart(UriPartial.Authority) != Info.server || !String.IsNullOrEmpty(server.UserInfo) ||
                 (server.Scheme != "https" && !(server.Scheme == "http" && server.Host == "127.0.0.1")) ||
+                (Info.direct!=null && !ValidPair(Info.direct,Info.server)) ||
                 Info.assets == null || Info.assets.Length > 10000 ||
                 !Regex.IsMatch(Info.entry, @"\.(ps1|py|cmd|bat)$", RegexOptions.IgnoreCase))
                 throw new InvalidDataException("不支持的安装包格式或授权地址");
             CheckPath(Info.entry);
             foreach (Asset asset in Info.assets) CheckPath(asset.path);
+        }
+
+        private static bool ValidPair(string direct,string gateway)
+        {
+            const string label=@"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?";
+            return Regex.IsMatch(direct,@"\Ahttps://"+label+@"\."+label+@"\.workers\.dev\z") &&
+                !gateway.Contains("--") && Regex.IsMatch(gateway,@"\Ahttps://"+label+@"\.netlify\.app\z");
         }
 
         internal static void CheckPath(string relative)

@@ -341,6 +341,40 @@ try {
   assert.match(await check.locator('#note').textContent(),/频繁/)
   assert.equal(actions.length,4)
   console.log('Gateway mobile UI passed with simulated success and rate-limit responses')
+
+  // Keep both management and customer hosts off the network. Only the local
+  // test service creates the product and keys for this downloaded test EXE.
+  const direct='https://routing.fixture.workers.dev',backup='https://routing-fixture.netlify.app'
+  const pair=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'})
+  pair.setDefaultTimeout(7000)
+  await pair.route('**/*',async route=>{
+    const req=route.request(),url=new URL(req.url())
+    assert.equal(url.origin,direct)
+    if(req.method()==='POST') {
+      const action=url.pathname.split('/').at(-1)
+      assert.match(url.pathname,/^\/api\/admin\/(state|product|build)$/)
+      const result=await service.admin(action,req.postDataJSON())
+      if(action==='build') Object.assign(result,{activationOrigin:backup,directOrigin:direct})
+      return route.fulfill({json:result})
+    }
+    const path=url.pathname==='/'?'index.html':url.pathname.slice(1)
+    assert.ok(['index.html','style.css','app.js','mark.svg','launcher.bin'].includes(path))
+    return route.fulfill({path:join(folder,'public',path)})
+  })
+  await pair.goto(direct)
+  await pair.locator('#token').fill('fixture-only')
+  await pair.locator('#sign-in button').click()
+  await pair.locator('#sample').click()
+  await pair.locator('#name').fill('双线路测试')
+  const [dual]=await Promise.all([pair.waitForEvent('download'),pair.locator('#build').click()])
+  await pair.locator('#for-product').waitFor()
+  assert.deepEqual(await pair.locator('#modal .mono').allTextContents(),[direct,backup])
+  assert.match(await pair.locator('#modal').textContent(),/直连地址.*备用地址/)
+  assert.ok(await pair.locator('#modal').evaluate(m=>m.scrollWidth<=m.clientWidth+1))
+  await pair.screenshot({path:join(dir,'route-download.png')})
+  execFileSync(probe,['--routes',resolve(folder,'public','launcher.bin'),await dual.path(),direct,backup],
+    {stdio:'inherit',windowsHide:true,timeout:15000})
+  console.log('The mobile build summary and downloaded WPF launcher display the same ordered routes')
 } finally {
   await browser?.close()
   await service.stop()

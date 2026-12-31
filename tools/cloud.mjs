@@ -39,7 +39,9 @@ if(action==='init') {
       assert.equal(res.status,200,file)
       assert.deepEqual(Buffer.from(await res.arrayBuffer()),readFileSync(join(destination,file)))
     }
-    execFileSync(process.execPath,['--test','tests/service.test.mjs'],{
+    const suites=['tests/service.test.mjs']
+    if(process.platform==='win32') suites.push('tests/routing.test.mjs')
+    execFileSync(process.execPath,['--test','--test-concurrency=1',...suites],{
       env:{...process.env,SL_TEST_ORIGIN:origin,SL_TEST_ADMIN:secrets.ADMIN_TOKEN},stdio:'inherit'})
     console.log('Cloudflare 本地验证通过，未部署公网服务。')
   } finally { await dev.stop() }

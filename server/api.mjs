@@ -1,5 +1,5 @@
 import {authorized,b64,codeFor,contentKey,deviceProof,digest,permit,publicKey} from './crypto.mjs'
-import {activationOrigin} from './activation.mjs'
+import {activationOrigin,verifiedDirect} from './activation.mjs'
 
 class Problem extends Error {
   constructor(status, message) { super(message); this.status = status }
@@ -68,7 +68,9 @@ async function admin(env, action, input) {
       const origin=activationOrigin(env.ACTIVATION_ORIGIN)
       const build=id()
       if(!preview) await sql(env,'INSERT INTO builds(id,product,created) VALUES(?,?,?)',build,product.id,now).run()
-      return {build,product,preview:preview||undefined,activationOrigin:origin,publicKey:publicKey(env),key:b64(await contentKey(env.KEY_SECRET,build))}
+      return {build,product,preview:preview||undefined,activationOrigin:origin,
+        directOrigin:verifiedDirect(origin,env.VERIFIED_ACTIVATION_ROUTE),
+        publicKey:publicKey(env),key:b64(await contentKey(env.KEY_SECRET,build))}
     }
     const mode=product?.mode ?? input.mode
     requireThat(['once','offline'].includes(mode),'选择授权模式')
@@ -133,9 +135,12 @@ async function client(env, action, input) {
   const hash=await digest(env.KEY_SECRET,code)
   if (action==='reinstall') {
     const reason=clean(body.reason ?? '',120)
+    // An approval or rejection can race a retry after a lost response. Reuse the
+    // same primary key even when the pending-only unique index no longer applies.
+    requireThat(body.request===undefined || uuid(body.request))
     const req=await sql(env,"INSERT OR IGNORE INTO requests(id,license,device,reason,state,created) "+
       "SELECT ?,id,?,?,'pending',? FROM licenses WHERE digest=? AND product=? AND state IN ('done','active','running','retry') RETURNING id",
-      id(),device,reason,now,hash,pkg.id).first()
+      body.request??id(),device,reason,now,hash,pkg.id).first()
     const existing=req || await sql(env,"SELECT r.id FROM requests r JOIN licenses l ON l.id=r.license WHERE l.digest=? AND l.product=? AND r.state='pending'",
       hash,pkg.id).first()
     requireThat(existing,'该授权码不适用或尚未使用',409)

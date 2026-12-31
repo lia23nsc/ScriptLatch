@@ -4,13 +4,15 @@
 
 **只改一行 BAT，还要重发 15 GB 吗？** 客户保留了内容和相对路径都没变的外置资源时，只需发新版 EXE，再单独发一个新授权码。原厂资源留在客户电脑上，已激活的旧授权不会自动转到新包。
 
-**[下载 MSI 安装包](https://github.com/lia23nsc/ScriptLatch/releases/download/v0.1.0-beta.6/ScriptLatch-Community-0.1.0-beta.6-win-x64.msi)** · **[下载 ZIP 便携包](https://github.com/lia23nsc/ScriptLatch/releases/download/v0.1.0-beta.6/ScriptLatch-Community-0.1.0-beta.6-win-x64.zip)** · [SHA-256 校验清单](https://github.com/lia23nsc/ScriptLatch/releases/download/v0.1.0-beta.6/SHA256SUMS.txt) · [发布说明](https://github.com/lia23nsc/ScriptLatch/releases/tag/v0.1.0-beta.6)
+**[下载 MSI 安装包](https://github.com/lia23nsc/ScriptLatch/releases/download/v0.1.0-beta.7/ScriptLatch-Community-0.1.0-beta.7-win-x64.msi)** · **[下载 ZIP 便携包](https://github.com/lia23nsc/ScriptLatch/releases/download/v0.1.0-beta.7/ScriptLatch-Community-0.1.0-beta.7-win-x64.zip)** · [SHA-256 校验清单](https://github.com/lia23nsc/ScriptLatch/releases/download/v0.1.0-beta.7/SHA256SUMS.txt) · [发布说明](https://github.com/lia23nsc/ScriptLatch/releases/tag/v0.1.0-beta.7)
 
-Windows x64 · v0.1.0-beta.6 预发布版 · 未做 Windows 代码签名 · [AGPL-3.0-only](LICENSE)
+Windows x64 · v0.1.0-beta.7 预发布版 · 未做 Windows 代码签名 · [AGPL-3.0-only](LICENSE)
 
 第一次用？[看 35 秒演示并分享试用反馈](https://github.com/lia23nsc/ScriptLatch/issues/1)，或直接[用内置示例在本机试两次](#在本机验证一次安装)，无需云账户。
 
-**beta.6 可以直接拖入项目 ZIP。** 桌面版会推荐入口脚本，打包前检查路径、文件大小和可用空间。核对清单后点「生成客户交付文件夹」，授权 EXE 和外置资源会放在新目录里，原 ZIP 保持不变。[查看操作和截图](#一键生成客户交付文件夹)
+**beta.7 新增双线路激活。** 通过[客户网关向导](docs/deploy.md#直连优先和网关备用)验证并切换后，新生成的 EXE 优先直连 Cloudflare Worker。直连成功不请求 Netlify，遇到网络故障或临时网关错误才尝试备用线路。两个地址对收件人可见，旧 EXE 保持原线路。
+
+**可以直接拖入项目 ZIP。** 桌面版会推荐入口脚本，打包前检查路径、文件大小和可用空间。核对清单后点「生成客户交付文件夹」，授权 EXE 和外置资源会放在新目录里，原 ZIP 保持不变。[查看操作和截图](#一键生成客户交付文件夹)
 
 - **脚本作者**任选一个管理端包。安装 MSI，或完整解压 ZIP 后运行 `ScriptLatch Community.exe`。需要 .NET Framework 4.8 和 [Edge WebView2 运行时](https://developer.microsoft.com/zh-cn/microsoft-edge/webview2/)。管理端已包含 Node.js 和 Wrangler。
 - **收到授权包的客户**无需下载管理端。确认来源与激活地址后，运行作者发来的 EXE 并输入授权码。电脑需要 Windows x64、.NET Framework 4.8，以及脚本所需的解释器和依赖。
@@ -117,7 +119,7 @@ npm run build:desktop
 
 只需要[浏览器版](docs/quickstart.txt)时，执行 `npm run build`，再运行 `.\dist\ScriptLatch.exe`。使用 `npm run package` 生成浏览器版便携包。
 
-版本来自 `package.json`。MSI 的第三段使用补丁号乘以 100 加发布序号，beta.1 到 beta.98 依次使用 1 到 98，正式版使用 99。比如 `0.1.0-beta.6` 对应 MSI `0.1.6`，Windows 文件版本 `0.1.0.6`。应用界面和安装包文件名保留完整版本号。
+版本来自 `package.json`。MSI 的第三段使用补丁号乘以 100 加发布序号，beta.1 到 beta.98 依次使用 1 到 98，正式版使用 99。比如 `0.1.0-beta.7` 对应 MSI `0.1.7`，Windows 文件版本 `0.1.0.7`。应用界面和安装包文件名保留完整版本号。
 
 </details>
 

@@ -33,11 +33,13 @@ export function managedWorker(base,issuer,dist) {
       const config=JSON.parse(read(project.config))
       const db=config.d1_databases[0].database_id
       const previous=config.vars?.ACTIVATION_ORIGIN
+      const binding=config.vars?.VERIFIED_ACTIVATION_ROUTE
       if(!uuid.test(version) || !uuid.test(db) || !existsSync(project.keys) ||
-         !isDeepStrictEqual(config,project.configuration(db,previous,row.name))) continue
+         (binding!==undefined && binding!==issuer+'|'+previous) ||
+         !isDeepStrictEqual(config,project.configuration(db,previous,row.name,binding))) continue
       if(!['worker.mjs',...staticFiles.map(file=>join('public',file))].every(file=>
         readFileSync(join(root,file)).equals(readFileSync(join(dist,file))))) continue
-      matches.push({project,account:row.name,name,issuer,previous,db,version,versionFile,pending})
+      matches.push({project,account:row.name,name,issuer,previous,binding,db,version,versionFile,pending})
     } catch { /* A partial backup is never enough to grant an automatic update. */ }
   }
   if(matches.length===1) return matches[0]
@@ -45,7 +47,7 @@ export function managedWorker(base,issuer,dist) {
 
 // Use the actual admin build response and packer. The test EXE is never saved,
 // activated, or registered in D1. Only the verified issuer receives its own admin token.
-export async function previewPackage(owner,dist,expected,request=fetch) {
+export async function previewPackage(owner,dist,expected,direct,request=fetch) {
   const {issuer,project,name}=owner
   if(!/^scriptlatch-[a-f0-9]{12}$/.test(name) || !issuer.startsWith('https://'+name+'.') ||
     !/^https:\/\/scriptlatch-[a-f0-9]{12}\.[a-z0-9-]+\.workers\.dev$/.test(issuer)) throw Error('preview')
@@ -64,20 +66,20 @@ export async function previewPackage(owner,dist,expected,request=fetch) {
     files:[{path:'check.cmd',action:'encrypt',file:new Blob(['@exit /b 0\r\n'])}]})
   const encoded=(await exe.slice(launcher.length,-44).text()).split('.')[0]
   const header=JSON.parse(Buffer.from(encoded,'base64url').toString('utf8')).sl
-  if(header.server!==expected || header.build!==registration.build) throw Error('preview')
+  if(header.server!==expected || header.direct!==direct || header.build!==registration.build) throw Error('preview')
   return header.server
 }
 
 export async function switchGateway({owner,dist,home,origin,run,stage,recheck,preview=previewPackage,delay=1600}) {
-  const {project,versionFile,pending,issuer,version,account,previous,db,name}=owner
+  const {project,versionFile,pending,issuer,version,account,previous,binding,db,name}=owner
   const site=netlifyOrigin(origin)
   if(existsSync(pending)) throw Error('recovery')
   const prior=read(project.config)
-  if(!isDeepStrictEqual(JSON.parse(prior),project.configuration(db,previous,account)) ||
+  if(!isDeepStrictEqual(JSON.parse(prior),project.configuration(db,previous,account,binding)) ||
     read(versionFile).trim()!==version) throw Error('version')
   // Restrict Wrangler to a freshly generated configuration, with no local .env, secrets or hooks.
   const config=join(home,'wrangler.json')
-  const next=JSON.stringify(project.configuration(db,site,account),null,2)
+  const next=JSON.stringify(project.configuration(db,site,account,issuer+'|'+site),null,2)
   writeFileSync(config,next,{flag:'wx'})
   const output=join(home,'candidate.jsonl')
   const command=(args,log)=>run(args,{account,config,output:log})
@@ -89,8 +91,8 @@ export async function switchGateway({owner,dist,home,origin,run,stage,recheck,pr
   const route=id=>command(['versions','deploy',id+'@100%','--yes'])
   stage('version')
   if(await active()!==version) throw Error('version')
-  await preview(owner,dist,previous??issuer)
-  if(previous===site) {await recheck();return}
+  await preview(owner,dist,previous??issuer,binding?issuer:undefined)
+  if(previous===site && binding) {await recheck();return}
   const assets=join(home,'public')
   mkdirSync(assets)
   for(const file of staticFiles) copyFileSync(join(dist,'public',file),join(assets,file))
@@ -112,7 +114,7 @@ export async function switchGateway({owner,dist,home,origin,run,stage,recheck,pr
     if(await active()!==candidate) throw Error('version')
     stage('preview')
     for(let i=0;;i++) {
-      try {await preview(owner,dist,site);break}
+      try {await preview(owner,dist,site,issuer);break}
       catch {if(i>=3) throw Error('preview');await wait(delay)}
     }
     await recheck()

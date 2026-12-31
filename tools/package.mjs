@@ -39,7 +39,7 @@ for (const [directory,files] of Object.entries({
   web:'app.mjs index.html mark.svg pack.mjs project.mjs style.css',
   tools:'build.mjs cloud.mjs cloud-core.mjs community-cloud.mjs deploy-desktop.mjs gateway.mjs gateway-session.mjs gateway-switch.mjs netlify-cli.mjs netlify-gateway.mjs toolkit.mjs windows.ps1 package.mjs runtime.mjs test-desktop.mjs version.mjs',
   'tools/netlify':'package.json package-lock.json',
-  tests:'DesktopTests.cs ProjectTests.cs Dialogs.cs community.test.mjs delivery.test.mjs gateway-fixture.mjs gateway.test.mjs netlify.test.mjs project.test.mjs service.test.mjs support.mjs ui.mjs windows.test.mjs wrangler-fixture.cjs zip64.mjs'
+  tests:'DesktopTests.cs ProjectTests.cs Dialogs.cs RouteProbe.cs community.test.mjs delivery.test.mjs gateway-fixture.mjs gateway.test.mjs netlify.test.mjs project.test.mjs routing.test.mjs service.test.mjs support.mjs ui.mjs windows.test.mjs wrangler-fixture.cjs zip64.mjs'
 })) {
   for (const file of files.split(' ')) source.push(directory+'/'+file)
 }

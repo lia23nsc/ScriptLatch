@@ -71,8 +71,11 @@ export async function until(fn,ms=15000) {
   throw new Error('Condition not met before timeout')
 }
 
-export function run(file,code='',choice='RUN',reason='') {
-  const p=spawn(file,['--console'],{windowsHide:true,timeout:30000})
+export function run(file,code='',choice='RUN',reason='',args=['--console']) {
+  const env={...process.env}
+  delete env.SL_TEST_ADMIN
+  delete env.SL_TEST_ORIGIN
+  const p=spawn(file,args,{env,windowsHide:true,timeout:30000})
   let output=''
   p.stdout.on('data',data=>output+=data.toString())
   p.stderr.on('data',data=>output+=data.toString())

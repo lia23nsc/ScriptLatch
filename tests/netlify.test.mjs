@@ -139,10 +139,15 @@ test('Visibility retry does not re-publish, self-hosting stays manual and addres
   assert.equal(steps.filter(p=>p==='toolkit').length,1)
 })
 
-async function fixture() {
+async function fixture(previous) {
   const base=workspace('netlify-worker'),home=workspace('netlify-switch')
   const project=workerProject(join(base,account),name,dist)
   await project.init({local:true,account})
+  if(previous) {
+    const config=json(project.config)
+    config.vars={ACTIVATION_ORIGIN:previous}
+    writeFileSync(project.config,JSON.stringify(config))
+  }
   project.prepare(account)
   const version=randomUUID(),candidate=randomUUID()
   writeFileSync(join(project.root,'origin.txt'),issuer+'\n')
@@ -155,7 +160,7 @@ async function fixture() {
     assert.equal(options.config,join(home,'wrangler.json'))
     const config=json(options.config)
     assert.equal(config.d1_databases[0].database_id,owner.db)
-    assert.deepEqual(config.vars,{ACTIVATION_ORIGIN:origin})
+    assert.deepEqual(config.vars,{ACTIVATION_ORIGIN:origin,VERIFIED_ACTIVATION_ROUTE:issuer+'|'+origin})
     assert.ok(!existsSync(join(home,'secrets.json')))
     if(args[0]==='deployments'){
       assert.deepEqual(args,['deployments','status','--json'])
@@ -171,12 +176,12 @@ async function fixture() {
     active.id=args[2].split('@')[0]
     routed.push(active.id)
   }
-  const preview=(owner,dist,expected)=>previewPackage(owner,dist,expected,(url,options)=>{
+  const preview=(owner,dist,expected,direct)=>previewPackage(owner,dist,expected,direct,(url,options)=>{
     assert.equal(url,issuer+'/api/admin/build')
     assert.equal(options.redirect,'error')
     assert.deepEqual(JSON.parse(options.body),{preview:true})
     const env=json(project.keys)
-    if(active.id===candidate) env.ACTIVATION_ORIGIN=origin
+    Object.assign(env,json(active.id===candidate?join(home,'wrangler.json'):project.config).vars)
     // No D1 binding. The test fails if package verification attempts to write any business data.
     return worker.fetch(new Request(url,options),env)
   })
@@ -190,7 +195,7 @@ test('Managed switch verifies two real in-memory packages, then commits only the
   assert.equal(managedWorker(base,'https://unknown.example',dist),undefined)
   assert.equal(await params.preview(params.owner,dist,issuer),issuer)
   await assert.rejects(params.preview(params.owner,dist,origin),/preview/)
-  await assert.rejects(previewPackage({...params.owner,issuer:origin},dist,origin,assert.fail),/preview/)
+  await assert.rejects(previewPackage({...params.owner,issuer:origin},dist,origin,undefined,assert.fail),/preview/)
   await switchGateway(params)
   assert.deepEqual(routed,[candidate])
   assert.equal(phases.filter(p=>p==='probe').length,2)
@@ -202,6 +207,27 @@ test('Managed switch verifies two real in-memory packages, then commits only the
   assert.notEqual(version,candidate)
   writeFileSync(project.script,'different build')
   assert.equal(managedWorker(base,issuer,dist),undefined)
+})
+
+test('Rechecking a legacy gateway upgrades its single route only after verification',async()=>{
+  const {params,base,project,routed,candidate}=await fixture(origin)
+  assert.equal(params.owner.binding,undefined)
+  assert.equal(await params.preview(params.owner,dist,origin),origin)
+  await switchGateway(params)
+  assert.deepEqual(routed,[candidate])
+  await assert.rejects(params.preview(params.owner,dist,origin),/preview/)
+  const owner=managedWorker(base,issuer,dist)
+  assert.equal(owner.binding,issuer+'|'+origin)
+  project.prepare(account)
+  assert.equal(json(project.config).vars.VERIFIED_ACTIVATION_ROUTE,owner.binding)
+  const home=workspace('recheck')
+  const run=async(args,options)=>{
+    assert.equal(options.config,join(home,'wrangler.json'))
+    assert.deepEqual(args,['deployments','status','--json'])
+    return JSON.stringify({versions:[{version_id:candidate,percentage:100}]})
+  }
+  await switchGateway({...params,owner,home,run})
+  assert.deepEqual(routed,[candidate])
 })
 
 test('A site becoming private during upload blocks the switch and one failing after activation triggers rollback',async()=>{

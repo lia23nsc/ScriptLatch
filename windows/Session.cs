@@ -32,6 +32,7 @@ namespace ScriptLatch
         {
             package=pkg;
             var info=pkg.Info;
+            // The transport may change. Keep the original issuer namespace across both routes.
             string issuer=Device.Hash(info.server+"|"+info.publicKey.x+"|"+info.publicKey.y);
             var parent=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             if(string.IsNullOrEmpty(parent)) throw new IOException("无法访问当前 Windows 账户的本地数据目录");
@@ -75,7 +76,10 @@ namespace ScriptLatch
         public string Request(string code,string reason)
         {
             object value=String.IsNullOrWhiteSpace(code) && HasCode ? state.code : Normalize(code);
-            var reply=service.Post("reinstall",new Dictionary<string,object>{{"code",value},{"reason",reason}});
+            var reply=service.Post("reinstall",new Dictionary<string,object>{
+                {"code",value},{"reason",reason},{"request",Guid.NewGuid().ToString("D")}});
+            Guid id;
+            if(!Guid.TryParseExact(reply.id,"D",out id)) throw new NetworkError();
             return "申请已提交 · "+reply.id.Substring(0,8)+"\n请联系发布者，审批通过后使用新码。";
         }
 

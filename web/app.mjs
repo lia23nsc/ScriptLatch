@@ -1,7 +1,7 @@
 import {createIcons,Package,KeyRound,ClipboardCheck,History,CircleHelp,LogOut,Plus,RefreshCw,
   Files,FlaskConical,RotateCcw,FileCode2,FolderOpen,ShieldCheck,Settings2,PackageCheck,
   Monitor,Download,ArrowUpRight,Search,X,File as FileIcon,ArrowRight,Copy,CheckCheck,Clock3} from 'lucide'
-import {isEntry,isScript,defaultAction,planFiles,pack,validate,delivery} from './pack.mjs'
+import {isEntry,isScript,defaultAction,planFiles,pack,validate,delivery,activationRoutes} from './pack.mjs'
 import {archiveChoice,diagnose,prepareScripts,readArchive,recommend} from './project.mjs'
 
 const $=id=>document.getElementById(id)
@@ -510,18 +510,22 @@ async function buildPackage(job,plan) {
       setExisting(true)
     }
     issueFor=job.product
-    let activation=location.origin
+    let route
     const output=await pack({files:prepared,entry,server:location.origin,launcher,
       register:async ()=>{
         const registration=await admin('build',{product:issueFor})
-        activation=registration.activationOrigin??location.origin
+        route=activationRoutes(location.origin,registration)
         return registration
       }})
+    const addresses=route.direct?
+      '<p>直连地址<br><span class="mono">'+escape(route.direct)+'</span></p>'+
+      '<p>备用地址<br><span class="mono">'+escape(route.server)+'</span></p>':
+      '<p>客户激活地址 <span class="mono">'+escape(route.server)+'</span></p>'
     if(job.folder) {
       const result=await deliverFolder(output,launcher.length,job)
       modal('客户交付文件夹已生成','<h3 id="folder-result"></h3>'+
         '<p>位置在'+(job.archive?.standalone?'原 ZIP':'原文件夹')+'旁。已生成 '+escape(filename)+'，独立复制 '+rest.length+' 个外置文件，排除 '+plan.exclude.length+' 项。</p>'+
-        '<p>客户激活地址 <span class="mono">'+escape(activation)+'</span></p>'+
+        addresses+
         (local?'<div class="note">本机测试包仅可在本机激活。请连接自己的服务器重新打包后再发给客户。</div>':
           '<p>请发送整个交付文件夹，授权码单独发送。</p>')+
         '<div class="actions"><button class="btn" id="open-folder">'+icon('folder-open')+'打开文件夹</button>'+
@@ -534,7 +538,7 @@ async function buildPackage(job,plan) {
     }
     download(output,filename)
     modal('EXE 已生成','<h3>'+escape(filename)+' · '+size(output.size)+'</h3><p>已请求浏览器下载，请在下载列表中确认。</p>'+
-      '<p>客户激活地址 <span class="mono">'+escape(activation)+'</span></p>'+
+      addresses+
       (plan.exclude.length?'<p>已排除 '+plan.exclude.length+' 项，不会进入交付文件。</p>':'')+
       (rest.length?'<p>保留 '+rest.length+' 个外置文件的相对路径，与 EXE 一起交付。不要附上已保护的原始脚本。</p>':'<p>交付时只需提供生成的 EXE，并单独发送授权码。目标电脑需有对应解释器。</p>')+
       (local?'<div class="note">仅限本机激活。异地使用前请部署服务并在云端重新打包。</div>':'')+

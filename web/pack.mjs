@@ -1,5 +1,6 @@
 import {CompactEncrypt, base64url} from 'jose'
 import {BlobReader,Uint8ArrayWriter,ZipWriter,BlobWriter} from '@zip.js/zip.js/lib/zip-core.js'
+import {verifiedDirect} from '../server/activation.mjs'
 
 export const isEntry = path => /\.(py|ps1|bat|cmd)$/i.test(path)
 export const isScript = path => isEntry(path) || /\.(pyw|psm1|psd1)$/i.test(path)
@@ -52,6 +53,15 @@ export function validate(files,entry) {
   return plan
 }
 
+export function activationRoutes(server,{activationOrigin,directOrigin}) {
+  // Keep the original gateway as the stable license namespace. The preferred
+  // transport is optional and may only point at the exact Worker issuing the build.
+  if(directOrigin!==undefined && (directOrigin!==server ||
+    verifiedDirect(activationOrigin,directOrigin+'|'+activationOrigin)!==server))
+    throw Error('直连服务与已验证的客户网关不匹配，请检查部署配置')
+  return {server:activationOrigin??server,direct:directOrigin}
+}
+
 // Files and archives stay on this device. Only the chosen product ID goes to the build API.
 export async function pack({files,entry,server,launcher,register}) {
   const {encrypt,external}=validate(files,entry)
@@ -60,8 +70,9 @@ export async function pack({files,entry,server,launcher,register}) {
   const assets=external.map(({path,file})=>({path,size:file.size}))
   for (const {path,file} of encrypt) await archive.add(path,new BlobReader(file))
   const zip=await archive.close()
-  const {product,build,key,publicKey,activationOrigin}=await register()
-  const sl={v:1,product:product.id,name:product.name,mode:product.mode,build,server:activationOrigin??server,publicKey,entry,assets}
+  const registration=await register()
+  const {product,build,key,publicKey}=registration
+  const sl={v:1,product:product.id,name:product.name,mode:product.mode,build,...activationRoutes(server,registration),publicKey,entry,assets}
   const encoder=new TextEncoder()
   if (encoder.encode(JSON.stringify(sl)).length>1100000) throw Error('外部清单过长，请改用仅选择脚本方式')
   const jwe=await new CompactEncrypt(zip).setProtectedHeader({alg:'dir',enc:'A256GCM',sl})
