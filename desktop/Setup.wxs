@@ -27,6 +27,7 @@
             <File Source="dist\Microsoft.Web.WebView2.Core.dll" />
             <File Source="dist\Microsoft.Web.WebView2.Wpf.dll" />
             <File Source="dist\WebView2Loader.dll" />
+            <File Source="dist\jose-jwt.dll" />
             <File Source="dist\WebView2-LICENSE.txt" />
             <File Source="dist\local.mjs" />
             <File Source="dist\schema.sql" />

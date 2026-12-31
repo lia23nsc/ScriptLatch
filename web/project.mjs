@@ -26,13 +26,15 @@ export function recommend(entries) {
   return first.path
 }
 
-export function diagnose(files,entry,name) {
+export function diagnose(files,entry,name,options={}) {
   if(!files.length) return ''
-  if(!files.some(f=>isEntry(f.path))) return '没有可运行的入口。请放入 .bat、.cmd、.ps1 或 .py 脚本，或选择包含脚本的 ZIP。'
-  if(!files.some(f=>isEntry(f.path) && f.action==='encrypt')) return '请把入口脚本设为「加密」。'
-  if(!entry) return '有多个候选脚本，请在「入口脚本」中选择实际启动安装的文件。'
+  if(!options.view) {
+    if(!files.some(f=>isEntry(f.path))) return '没有可运行的入口。请放入 .bat、.cmd、.ps1 或 .py 脚本，或选择包含脚本的 ZIP。'
+    if(!files.some(f=>isEntry(f.path) && f.action==='encrypt')) return '请把入口脚本设为「加密」。'
+    if(!entry) return '有多个候选脚本，请在「入口脚本」中选择实际启动安装的文件。'
+  }
   if(!name) return '请填写有效的产品名称或选择已有产品。'
-  try {validate(files,entry)} catch(e) {return e.message}
+  try {validate(files,entry,options)} catch(e) {return e.message}
   return ''
 }
 
@@ -96,7 +98,7 @@ export async function prepareScripts(files) {
   for(const item of files) {
     if(item.action!=='encrypt') {result.push(item);continue}
     const size=item.file.size
-    if(size>remaining) throw Error('加密内容合计不能超过 16 MB，请将大型资源外置。')
+    if(size>remaining) throw Error('单个 EXE 加密内容超过 16 MiB，请使用交付文件夹或交付 ZIP。')
     remaining-=size
     const bytes=new Uint8Array(size)
     let offset=0

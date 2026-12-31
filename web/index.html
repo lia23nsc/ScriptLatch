@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#ffffff">
-  <title>ScriptLatch · 脚本授权管理台</title>
+  <title>ScriptLatch · 文件授权管理台</title>
   <link rel="icon" type="image/svg+xml" href="/mark.svg">
   <link href="/style.css" rel="stylesheet">
   <script type="module" src="/app.js"></script>
@@ -58,6 +58,11 @@
               <button class="text" id="sample"><i data-lucide="flask-conical"></i>载入示例</button>
               <button class="text" id="clear" hidden><i data-lucide="rotate-ccw"></i>重新选择</button>
             </div>
+            <div id="scope-bar" role="group" aria-label="加密范围">
+              <span id="scope-label">加密范围</span>
+              <button id="scope-scripts" aria-pressed="true">仅加密脚本</button>
+              <button id="scope-all" aria-pressed="false">全部加密</button>
+            </div>
             <div id="drop">
               <div id="empty">
                 <div class="art" aria-hidden="true">
@@ -83,8 +88,8 @@
                     <circle cx="215" cy="42" r="3.4" fill="#98bbff"/><circle cx="41" cy="99" r="2.4" fill="#6798ff"/>
                   </svg>
                 </div>
-                <h3>拖入文件夹、ZIP 或脚本</h3>
-                <p>自动查找 Python、PowerShell 和批处理入口</p>
+                <h3>拖入文件、文件夹或 ZIP</h3>
+                <p id="drop-tip">识别入口脚本。PDF 和图片可打包为受限查看资料。</p>
                 <div class="actions choose">
                   <button class="btn primary" id="files"><i data-lucide="file-code-2"></i>选择文件或 ZIP</button>
                   <button class="btn" id="folder"><i data-lucide="folder-open"></i>选择文件夹</button>
@@ -93,6 +98,7 @@
               <div hidden id="selection">
                 <div class="row"><strong id="folder-name"></strong><small id="summary" aria-live="polite"></small></div>
                 <p id="source-note" hidden></p>
+                <button class="text" id="use-originals" hidden>改用原始文件清单</button>
                 <div class="row file-tools">
                   <input id="file-query" type="search" placeholder="查找文件或目录" aria-label="查找文件">
                   <select id="file-scope" aria-label="按交付方式筛选">
@@ -117,15 +123,15 @@
               <input id="name" maxlength="48" placeholder="例如 设计工具一键安装" autocomplete="off">
               <select id="product" hidden aria-label="已有产品"></select>
             </div>
-            <label class="field" for="entry">入口脚本
+            <label class="field" for="entry"><span id="entry-label">入口脚本</span>
               <select id="entry" disabled><option value="">请先选择脚本</option></select>
             </label>
             <p id="entry-tip" hidden></p>
             <fieldset class="field">
               <legend>授权模式</legend>
               <div class="modes" id="modes">
-                <label><input name="mode" type="radio" value="once" checked><i data-lucide="package-check"></i>一次安装</label>
-                <label><input name="mode" type="radio" value="offline"><i data-lucide="monitor"></i>永久离线</label>
+                <label><input name="mode" type="radio" value="once" checked><i data-lucide="package-check"></i><span id="once-label">一次安装</span></label>
+                <label><input name="mode" type="radio" value="offline"><i data-lucide="monitor"></i><span id="offline-label">永久离线</span></label>
               </div>
               <p id="mode-tip"></p>
             </fieldset>

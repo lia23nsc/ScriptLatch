@@ -512,6 +512,7 @@ namespace ScriptLatch.Desktop
             Console.WriteLine("PASS: sensitive file confirmation and changed external input rejection.");
             if(Directory.Exists(Path.Combine(folder,"large"))) await VerifyLarge();
             await VerifyZip();
+            await VerifyProtected();
         }
 
         private static async Task VerifyLarge()
@@ -539,7 +540,7 @@ namespace ScriptLatch.Desktop
             Console.WriteLine("PASS: cancel after real progress, cleanup, retry the same selection, 15 GiB + 37 bytes.");
         }
 
-        private static Task<int> Run(string key)
+        private static Task<int> Run(string key,int timeout=25000)
         {
             return Task.Run(()=>{
                 var start=new ProcessStartInfo(output,"--console") {WorkingDirectory=folder,UseShellExecute=false,
@@ -548,7 +549,7 @@ namespace ScriptLatch.Desktop
                     p.StandardInput.WriteLine("RUN");
                     p.StandardInput.WriteLine(key);
                     p.StandardInput.Close();
-                    Require(p.WaitForExit(25000),"Runner timed out");
+                    Require(p.WaitForExit(timeout),"Runner timed out");
                     return p.ExitCode;
                 }
             });

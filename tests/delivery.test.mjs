@@ -52,7 +52,7 @@ test('packaging rejects missing entries, oversized payloads and incompatible Win
   for (const path of ['../a','d/a.','con.txt','a?b','C:/abc']) {
     assert.throws(()=>validate([...files,external(path)],'start.py'),/路径/)
   }
-  assert.throws(()=>validate([{path:'start.py',file:{size:17*1024**2},action:'encrypt'}],'start.py'),/16 MB/)
+  assert.throws(()=>validate([{path:'start.py',file:{size:17*1024**2},action:'encrypt'}],'start.py'),/16 MiB/)
   validate([...files,{path:'media',action:'external',file:{size:15*1024**3}}],'start.py')
 })
 

@@ -22,6 +22,7 @@ namespace ScriptLatch
         private readonly string file;
         private readonly byte[] entropy;
         private Receipt state;
+        private Receipt viewing;
         public string Stage { get { return state.stage; } }
         public int Exit { get { return state.exit; } }
         public string Warning = "";
@@ -85,7 +86,7 @@ namespace ScriptLatch
 
         private string Confirm()
         {
-            Progress("正在确认安装结果");
+            Progress(package.Info.view?"正在确认查看结果":"正在确认安装结果");
             int exit=state.exit;
             Reply result;
             try {
@@ -96,6 +97,7 @@ namespace ScriptLatch
             }
             if (result.state!=(exit==0?"done":"retry")) throw new NetworkError();
             Save(new Receipt {stage=result.state,code=state.code,attempt=state.attempt,exit=exit});
+            if(package.Info.view) return "本次查看已完成，原授权码已使用。";
             return exit==0?"安装已完成，本次授权已使用。":"脚本退出码 "+exit+"，可在本机重试。";
         }
 
@@ -104,7 +106,7 @@ namespace ScriptLatch
             string code=String.IsNullOrWhiteSpace(input) && (Stage=="claiming" || Stage=="retry") ?
                 state.code : Normalize(input);
             if ((Stage=="done" || Stage=="running" || Stage=="closed") && state.code==code)
-                throw new InvalidOperationException("旧码无法再次执行，请提交重装申请");
+                throw new InvalidOperationException(package.Info.view?"旧码已使用，请申请新的查看授权。":"旧码无法再次执行，请提交重装申请");
             if (Stage=="claiming" && code!=state.code)
                 throw new InvalidOperationException("上次请求尚未确认，请先使用原码继续");
             var old=state;
@@ -122,10 +124,40 @@ namespace ScriptLatch
             }
         }
 
+        internal Payload OpenView(string code)
+        {
+            if(!package.Info.view || Stage=="pending") throw new InvalidOperationException();
+            package.Preflight();
+            Progress(Stage=="active"?"正在验证本机许可":"正在验证查看授权");
+            var grant=Stage=="active"?state:Claim(code);
+            var result=new Payload(package,package.Open(grant.token,device,grant.attempt));
+            viewing=grant;
+            return result;
+        }
+
+        internal string Watermark {
+            get {return "SL  "+viewing.code.Substring(viewing.code.Length-4)+"  /  "+device.Id.Substring(0,10);}
+        }
+
+        // Persist the decision before showing the first readable page. Invalid
+        // documents do not complete a once-only session. Recovery only reports.
+        internal void MarkViewed()
+        {
+            if(!package.Info.view || viewing==null) throw new InvalidOperationException();
+            if(package.Info.mode=="offline") {
+                if(Stage=="active") return;
+                viewing.stage="active";
+                Save(viewing);
+            } else {
+                Save(new Receipt {stage="pending",attempt=viewing.attempt,code=viewing.code,exit=0});
+            }
+        }
+
         public string Run(string code)
         {
             Warning="";
             if (Stage=="pending") return Confirm();
+            if (package.Info.view) throw new InvalidOperationException("这是受限查看资料包，请双击 EXE 使用内置查看器。");
             bool offline=package.Info.mode=="offline";
             if (Stage=="running" && String.IsNullOrWhiteSpace(code))
                 throw new InvalidOperationException("上次执行结果未知，请联系发布者审批，勿重复安装");
@@ -134,9 +166,8 @@ namespace ScriptLatch
             try {
                 Progress(Stage=="active"?"正在验证本机许可":"正在验证授权");
                 var launch=Stage=="active"?state:Claim(code);
-                var zip=package.Open(launch.token,device,launch.attempt);
-                try { scripts.Prepare(zip); }
-                finally { Array.Clear(zip,0,zip.Length); }
+                using(var payload=new Payload(package,package.Open(launch.token,device,launch.attempt)))
+                    scripts.Prepare(payload,Progress);
                 if (offline) {
                     if (Stage!="active") {
                         launch.stage="active";

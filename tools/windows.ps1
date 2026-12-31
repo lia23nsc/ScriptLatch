@@ -73,9 +73,12 @@ $common=@('/nologo','/utf8output','/codepage:65001','/optimize+','/platform:x64'
 & $compiler /out:dist\ScriptLatch.exe @common windows\Manager.cs
 if ($LASTEXITCODE) { throw 'Manager compile failed' }
 $dll=Join-Path $jose 'lib\net472\jose-jwt.dll'
-& $compiler /out:artifacts\Launcher.exe @common "/reference:$dll" /reference:System.Web.Extensions.dll,System.IO.Compression.dll,System.Security.dll /resource:LICENSE,LICENSE /resource:THIRD_PARTY.md,THIRD_PARTY windows\Package.cs windows\Scripts.cs windows\Device.cs windows\Session.cs windows\Runner.cs
+$metadata=Join-Path $env:WINDIR 'System32\WinMetadata'
+$viewer=@("/lib:$metadata",'/reference:System.Runtime.WindowsRuntime.dll,System.Runtime.dll,System.Runtime.InteropServices.WindowsRuntime.dll,Windows.Foundation.winmd,Windows.Data.winmd,Windows.Storage.winmd,Windows.Graphics.winmd',
+    '/resource:windows\Viewer.xaml,Viewer.xaml','windows\Viewer.cs','windows\DataBlocks.cs','windows\Payload.cs')
+& $compiler /out:artifacts\Launcher.exe @common @viewer "/reference:$dll" /reference:System.Web.Extensions.dll,System.IO.Compression.dll,System.Security.dll /resource:LICENSE,LICENSE /resource:THIRD_PARTY.md,THIRD_PARTY windows\Package.cs windows\Scripts.cs windows\Device.cs windows\Session.cs windows\Runner.cs
 if ($LASTEXITCODE) { throw 'Launcher compile failed' }
-& "$merge\tools\ILRepack.exe" /target:winexe "/lib:$fx\WPF" /targetplatform:v4 /out:artifacts\ScriptLatch.Client.exe artifacts\Launcher.exe $dll
+& "$merge\tools\ILRepack.exe" /target:winexe "/lib:$fx\WPF" "/lib:$metadata" /targetplatform:v4 /out:artifacts\ScriptLatch.Client.exe artifacts\Launcher.exe $dll
 if ($LASTEXITCODE) { throw 'Launcher linking failed' }
 Copy-Item -LiteralPath 'artifacts\ScriptLatch.Client.exe' -Destination 'dist\public\launcher.bin' -Force
 
@@ -83,10 +86,10 @@ if ($Desktop) {
     $sdk=Get-PinnedPackage 'microsoft.web.webview2' '1.0.4402.50' 'CE932A5FC2E49A050839434EEC3D31F8FF0B7CB8E2FFCC79CB541B256F4B1F2B'
     $loader=Join-Path $sdk 'runtimes\win-x64\native\WebView2Loader.dll'
     $lib=Join-Path $sdk 'lib\net462'
-    Copy-Item -LiteralPath $loader,(Join-Path $lib 'Microsoft.Web.WebView2.Core.dll'),(Join-Path $lib 'Microsoft.Web.WebView2.Wpf.dll') -Destination 'dist'
+    Copy-Item -LiteralPath $dll,$loader,(Join-Path $lib 'Microsoft.Web.WebView2.Core.dll'),(Join-Path $lib 'Microsoft.Web.WebView2.Wpf.dll') -Destination 'dist'
     Copy-Item -LiteralPath (Join-Path $sdk 'LICENSE.txt') -Destination 'dist\WebView2-LICENSE.txt'
     $flags=@('/nologo','/utf8output','/codepage:65001','/optimize+','/platform:x64','/win32icon:artifacts\App.ico',
-        "/lib:$fx\WPF","/lib:$lib",'/reference:PresentationFramework.dll,PresentationCore.dll,WindowsBase.dll,System.Xaml.dll,System.Drawing.dll',
+        "/lib:$fx\WPF","/lib:$lib","/reference:$dll",'windows\DataBlocks.cs','/reference:PresentationFramework.dll,PresentationCore.dll,WindowsBase.dll,System.Xaml.dll,System.Drawing.dll',
         '/reference:Microsoft.Web.WebView2.Core.dll,Microsoft.Web.WebView2.Wpf.dll,System.Security.dll,System.Web.Extensions.dll',
         '/resource:artifacts\Mark.png,Mark.png','/resource:artifacts\toolkit.sha256,Cloudflare.sha256',
         '/reference:System.IO.Compression.dll,System.IO.Compression.FileSystem.dll','/resource:desktop\ServerWindow.xaml,Server.xaml',

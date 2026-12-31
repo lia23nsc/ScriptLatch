@@ -79,5 +79,73 @@ namespace ScriptLatch.Desktop
             await Snapshot("zip-error");
             Console.WriteLine("PASS: ZIP folder/drop and ZIP picker, protected script activation, no sibling leakage, manual entry, empty directories, malformed archive and cloud file guards.");
         }
+
+        private static async Task VerifyProtected()
+        {
+            await ResetPack();
+            string large=Path.Combine(folder,"protected-large");
+            bool huge=Directory.Exists(large);
+            string source=huge?large:Path.Combine(folder,"加密资源");
+            string name=Path.GetFileName(source);
+            string target=source+"_交付";
+            long size=huge?15L*1024*1024*1024+37:18L*1024*1024+13;
+            if(!huge) {
+                Directory.CreateDirectory(Path.Combine(source,"内部","空文件夹"));
+                File.WriteAllText(Path.Combine(source,"main.cmd"),"@echo off\r\nfor %%f in (\"%~dp0data.bin\") do if not \"%%~zf\"==\""+size+"\" exit /b 8\r\necho OK>\"%SCRIPTLATCH_ROOT%\\done.txt\"\r\nexit /b 0\r\n");
+                using(var stream=File.Create(Path.Combine(source,"data.bin"))) stream.SetLength(size);
+                File.WriteAllText(Path.Combine(source,".env"),"excluded");
+            }
+            await SelectFolder(source,true);
+            await Local("document.getElementById('scope-all').click()");
+            Require(await Local("document.getElementById('summary').textContent.includes('加密 2 项 · 外置 0 项') && document.getElementById('filename').textContent.includes('.sldata')")=="true","All files protected");
+            await Snapshot("protect-all");
+            if(huge) {
+                await Local(@"(()=>{
+                    function interrupt({data}) {
+                        if(data.type!=='progress' || data.percent<1) return;
+                        chrome.webview.removeEventListener('message',interrupt);
+                        document.getElementById('cancel-copy').click();
+                    }
+                    chrome.webview.addEventListener('message',interrupt);
+                    document.getElementById('build-folder').click();
+                })()");
+                await Wait(async()=>await Local("!!document.getElementById('return-pack')")=="true","Interrupted encryption",45000);
+                Require(!Directory.Exists(target) && !Directory.EnumerateDirectories(folder,".sl-*.partial").Any(),"No partial ciphertext after cancel");
+                await Local("document.getElementById('return-pack').click()");
+                await Wait(async()=>await Local("!document.getElementById('modal').open")=="true","Back after cancellation");
+            }
+            await BuildFolder(huge?540000:35000);
+            output=Path.Combine(target,name+".exe");
+            Require(File.Exists(output) && Directory.GetFileSystemEntries(target).Length==2 &&
+                new FileInfo(Path.Combine(target,name+".sldata")).Length>size &&
+                new FileInfo(Path.Combine(source,"data.bin")).Length==size,"No plaintext or empty directory names");
+            await Local("document.getElementById('for-product').click();document.getElementById('submit-issue').click()");
+            await Wait(async()=>await Local("!!document.getElementById('tokens')")=="true","Protected code");
+            string code=(await Local("document.getElementById('tokens').textContent")).Trim('"');
+            Require(await Run(code,huge?540000:25000)==0 && await Run(code)==1,"Decrypt sidecar once, reject reuse");
+            Require(File.ReadAllText(Path.Combine(target,"done.txt")).Trim()=="OK" &&
+                Directory.GetFileSystemEntries(target).Length==3,"Decrypted resource cleanup");
+            Console.WriteLine("PASS: native protected folder, "+size+" bytes, once-only activation, original retained and plaintext cleaned.");
+
+            await ResetPack();
+            string zipPath=Path.Combine(folder,"整包加密.zip");
+            using(var stream=File.Create(zipPath))
+            using(var writer=new ZipArchive(stream,ZipArchiveMode.Create,false,Encoding.UTF8)) {
+                Add(writer,"run.cmd","@if not exist demo.bin exit /b 4\r\n@exit /b 0\r\n");
+                using(var data=writer.CreateEntry("demo.bin").Open()) {
+                    var bytes=new byte[1024*1024];
+                    for(int i=0;i<17;i++) data.Write(bytes,0,bytes.Length);
+                }
+            }
+            await SelectFolder(zipPath,false);
+            await Local("document.getElementById('scope-all').click()");
+            await BuildFolder();
+            output=Path.Combine(folder,"整包加密_交付","整包加密.exe");
+            await Local("document.getElementById('for-product').click();document.getElementById('submit-issue').click()");
+            await Wait(async()=>await Local("!!document.getElementById('tokens')")=="true","Protected ZIP code");
+            code=(await Local("document.getElementById('tokens').textContent")).Trim('"');
+            Require(await Run(code)==0 && File.Exists(zipPath) && File.Exists(Path.ChangeExtension(output,".sldata")),"Native ZIP encryption and activation");
+            Console.WriteLine("PASS: protected ZIP import to encrypted sidecar, CRC verification and activation.");
+        }
     }
 }

@@ -68,7 +68,7 @@ SOFTWARE.
 
 ## [jose-jwt 5.4.0](https://github.com/dvsekhvalnov/jose-jwt)
 
-Included in the Windows launcher using ILRepack.
+Included in the Windows launcher using ILRepack. The desktop edition also ships jose-jwt.dll to encrypt data files directly from local folders and ZIP archives. Document viewing uses the Windows PDF and image components supplied by the operating system.
 
 ~~~~
 The MIT License (MIT)

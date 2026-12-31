@@ -25,6 +25,9 @@ namespace ScriptLatch.Desktop
         public Archive archive { get; set; }
         public string folder { get; set; }
         public string filename { get; set; }
+        // A per-build data key, never the issuer key. Received only from the
+        // installed workbench and never written to the project or a log.
+        public string dataKey { get; set; }
         public Item[] items { get; set; }
         private const StringComparison Same=StringComparison.OrdinalIgnoreCase;
         private static readonly Regex UnsafeName=new Regex(
@@ -107,6 +110,7 @@ namespace ScriptLatch.Desktop
                         throw new InvalidDataException("所选文件不在同一项目目录内，请重新导入。");
                 }
                 if(item.action=="external") bytes=checked(bytes+item.size);
+                else if(item.action=="encrypt" && dataKey!=null) bytes=checked(bytes+DataBlocks.Length(item.size));
                 else if(item.action!="encrypt" && !(archive!=null && item.action=="exclude"))
                     throw new InvalidDataException("交付清单中出现未确认的文件。");
             }
@@ -200,10 +204,11 @@ namespace ScriptLatch.Desktop
         {
             string parent=Path.GetDirectoryName(root);
             var dirs=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            bool hasExternal=Array.Exists(items,item=>item.action=="external");
             if(zip==null) {
                 CheckFiles(root,paths,dirs,cancel);
-                Inspect(root,dirs,cancel);
-            } else {
+                if(hasExternal) Inspect(root,dirs,cancel);
+            } else if(hasExternal) {
                 foreach(var name in zip.Directories) AddParents(name,dirs,root);
                 foreach(var item in items)
                     if(item.action=="external") AddParents(Path.GetDirectoryName(item.path),dirs,root);
@@ -211,6 +216,7 @@ namespace ScriptLatch.Desktop
             var directories=new List<string>(dirs);
             directories.Sort(StringComparer.OrdinalIgnoreCase);
             long required=checked(bytes+new FileInfo(launcher).Length+trailer.Length);
+            if(dataKey!=null && bytes>(17L<<40)) throw new InvalidDataException("交付文件过大。");
             if(new DriveInfo(Path.GetPathRoot(root)).AvailableFreeSpace<required)
                 throw new InvalidDataException("原目录所在磁盘空间不足，独立副本至少需要 "+Math.Ceiling(required/1048576d)+" MB。");
             string stage=Path.Combine(parent,".sl-"+Guid.NewGuid().ToString("N").Substring(0,12)+".partial");
@@ -233,6 +239,40 @@ namespace ScriptLatch.Desktop
                 var buffer=new byte[1024*1024];
                 long copied=0;
                 int last=-1;
+                Action<int> moved=count=>{
+                    copied+=count;
+                    int percent=(int)(copied*99d/Math.Max(1,bytes));
+                    if(percent!=last) progress(last=percent);
+                };
+                if(dataKey!=null) {
+                    var key=Convert.FromBase64String(dataKey);
+                    dataKey=null;
+                    if(key.Length!=32) throw new InvalidDataException("加密数据参数错误。");
+                    string target=Path.Combine(stage,Path.ChangeExtension(filename,".sldata"));
+                    try {
+                        CheckDirectory(stage);
+                        using(var to=new FileStream(target,FileMode.CreateNew,FileAccess.Write,FileShare.None)) {
+                            createdFiles.Add(target);
+                            int index=0;
+                            for(int i=0;i<items.Length;i++) {
+                                cancel.ThrowIfCancellationRequested();
+                                var item=items[i];
+                                if(item.action!="encrypt") continue;
+                                if(zip==null) CheckFile(paths[i],item);
+                                uint crc=uint.MaxValue;
+                                using(var from=zip!=null?zip.Open(item.path):new FileStream(paths[i],FileMode.Open,FileAccess.Read,FileShare.Read,65536,FileOptions.SequentialScan)) {
+                                    DataBlocks.Encrypt(from,to,key,index++,item.size,chunk=>{
+                                        cancel.ThrowIfCancellationRequested();
+                                        if(zip!=null) crc=ArchiveFiles.UpdateCrc(crc,chunk,chunk.Length);
+                                        moved(chunk.Length+DataBlocks.Overhead);
+                                    });
+                                }
+                                if(zip==null) CheckFile(paths[i],item);
+                                else if((~crc)!=item.crc) throw new InvalidDataException("加密文件校验失败。"+item.path);
+                            }
+                        }
+                    } finally {Array.Clear(key,0,key.Length);}
+                }
                 for(int i=0;i<items.Length;i++) {
                     cancel.ThrowIfCancellationRequested();
                     var item=items[i];
@@ -250,9 +290,7 @@ namespace ScriptLatch.Desktop
                             if(count>item.size-to.Position) throw new InvalidDataException("文件长度异常，交付已停止。");
                             if(zip!=null) crc=ArchiveFiles.UpdateCrc(crc,buffer,count);
                             to.Write(buffer,0,count);
-                            copied+=count;
-                            int percent=(int)(copied*99d/Math.Max(1,bytes));
-                            if(percent!=last) progress(last=percent);
+                            moved(count);
                         }
                         if(to.Length!=item.size || (zip!=null && (~crc)!=item.crc))
                             throw new InvalidDataException("外置文件校验失败，未生成交付目录。"+item.path);

@@ -63,6 +63,12 @@ nav a[aria-current]::after{transform:scaleX(1);opacity:1}
 .workspace{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(358px,1fr);gap:23px;scroll-margin-top:16px}
 .card{background:#fff;border:1px solid var(--border);border-radius:16px;box-shadow:0 3px 6px #152c5303,0 6px 18px #16295a03;padding:var(--pad);min-width:0}
 .sources,.settings{display:flex;flex-direction:column}
+#scope-bar{display:flex;align-items:center;background:#f3f6fb;gap:4px;padding:4px;border-radius:10px;margin-top:16px}
+#scope-label{color:#536481;font-size:13px;padding:0 8px}
+#scope-bar button{flex:1;min-height:36px;border-radius:7px;font-weight:500;color:#4c5c78}
+#scope-bar button[aria-pressed=true]{background:#fff;color:#174bce;box-shadow:0 1px 4px #173c7421}
+#use-originals{margin-bottom:10px}
+#viewer-tip{margin:9px 0}
 #drop{flex:1;display:flex;flex-direction:column;margin:20px 0;min-height:330px}
 #empty{flex:1;display:flex;text-align:center;align-items:center;justify-content:center;flex-direction:column;
   padding:22px;border:1.5px dashed #a9c2f8;border-radius:13px;position:relative;isolation:isolate;overflow:hidden;
@@ -210,6 +216,7 @@ dialog .actions{justify-content:flex-end;flex-wrap:wrap;margin-top:21px}
 dialog .icon{margin:-4px -5px 0 0}
 #toast{position:fixed;bottom:32px;left:50%;transform:translateX(-50%);max-width:90vw;padding:12px 22px;border-radius:10px;background:#151e32;color:white;box-shadow:0 8px 20px #17244122;z-index:4}
 @media(hover:hover){
+  #scope-bar button:hover{transform:scale(1.02)}
   button:hover:not(:disabled),.btn:hover:not(:disabled){transform:scale(1.02)}
   .btn:hover:not(:disabled),.icon:hover,.service:hover{background:#eef3ff;color:#194fd9}
   .primary:hover:not(:disabled){background:#1245d7;color:#fff}
@@ -254,6 +261,8 @@ dialog .icon{margin:-4px -5px 0 0}
   td,th{padding:12px 6px}
 }
 @media(max-width:760px){
+  #scope-bar button{min-height:44px;font-size:14px}
+  #scope-label{padding:0 4px;font-size:12px}
   :root{--pad:18px}
   body{padding-bottom:calc(68px + env(safe-area-inset-bottom))}
   .top{height:64px;gap:4px}

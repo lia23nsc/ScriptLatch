@@ -22,7 +22,7 @@ if(versions.length!==files.length || versions.some(v=>v!==assembly))
 const name=(desktop?'ScriptLatch-Community-':'ScriptLatch-Community-Browser-')+version+'-win-x64'
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex')
 bundleRuntime()
-const appFiles=desktop?['ScriptLatch Community.exe','Cloudflare.zip','deploy.mjs','worker.mjs','Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.Wpf.dll',
+const appFiles=desktop?['ScriptLatch Community.exe','Cloudflare.zip','deploy.mjs','worker.mjs','jose-jwt.dll','Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.Wpf.dll',
   'WebView2Loader.dll','WebView2-LICENSE.txt','Quickstart.txt']:['ScriptLatch.exe','使用说明.txt']
 if(desktop) copyFileSync('docs/desktop.txt','dist/Quickstart.txt')
 else copyFileSync('docs/quickstart.txt','dist/使用说明.txt')
@@ -35,11 +35,11 @@ for (const [directory,files] of Object.entries({
   docs:'activation.md deploy.md quickstart.txt desktop.txt preview.png delivery.png demo.gif',
   gateway:'activation.js check.js index.html netlify.toml site.css',
   server:'activation.mjs api.mjs crypto.mjs keys.mjs local.mjs schema.sql worker.mjs',
-  windows:'Device.cs Manager.cs Package.cs Runner.cs Scripts.cs Session.cs Shell.cs Shell.xaml',
-  web:'app.mjs index.html mark.svg pack.mjs project.mjs style.css',
+  windows:'DataBlocks.cs Device.cs Manager.cs Package.cs Payload.cs Runner.cs Scripts.cs Session.cs Shell.cs Shell.xaml Viewer.cs Viewer.xaml',
+  web:'app.mjs data.mjs index.html mark.svg pack.mjs project.mjs style.css',
   tools:'build.mjs cloud.mjs cloud-core.mjs community-cloud.mjs deploy-desktop.mjs gateway.mjs gateway-session.mjs gateway-switch.mjs netlify-cli.mjs netlify-gateway.mjs toolkit.mjs windows.ps1 package.mjs runtime.mjs test-desktop.mjs version.mjs',
   'tools/netlify':'package.json package-lock.json',
-  tests:'DesktopTests.cs ProjectTests.cs Dialogs.cs RouteProbe.cs community.test.mjs delivery.test.mjs gateway-fixture.mjs gateway.test.mjs netlify.test.mjs project.test.mjs routing.test.mjs service.test.mjs support.mjs ui.mjs windows.test.mjs wrangler-fixture.cjs zip64.mjs'
+  tests:'DesktopTests.cs ProjectTests.cs Dialogs.cs RouteProbe.cs ViewerTests.cs community.test.mjs delivery.test.mjs files.test.mjs gateway-fixture.mjs gateway.test.mjs netlify.test.mjs project.test.mjs routing.test.mjs service.test.mjs support.mjs ui.mjs windows.test.mjs wrangler-fixture.cjs zip64.mjs'
 })) {
   for (const file of files.split(' ')) source.push(directory+'/'+file)
 }

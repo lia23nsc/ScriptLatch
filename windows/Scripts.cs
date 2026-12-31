@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using System.IO.Compression;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Security.AccessControl;
@@ -38,8 +37,13 @@ namespace ScriptLatch
         public Scripts(Package pkg)
         {
             package=pkg;
+            if(pkg.Info.view) throw new InvalidDataException("资料包不能执行脚本。");
             pkg.Preflight();
+            // Keep decrypted data away from the delivery directory (which may sync to a cloud drive).
+            // External hard links are the only reason to require the delivery volume.
             string parent=pkg.Info.assets.Length>0 ? pkg.Root : Path.GetTempPath();
+            if(pkg.Info.data!=null && new DriveInfo(Path.GetPathRoot(parent)).AvailableFreeSpace<pkg.Info.data.size)
+                throw new IOException("临时解密空间不足，请先在 "+Path.GetPathRoot(parent)+" 释放磁盘空间。");
             work=Path.Combine(parent,"ScriptLatch-"+Guid.NewGuid().ToString("N").Substring(0,16));
             var entry=Path.Combine(work,pkg.Info.entry.Replace('/','\\'));
             var sys=Environment.GetFolderPath(Environment.SpecialFolder.System);
@@ -86,34 +90,33 @@ namespace ScriptLatch
             return path;
         }
 
-        public void Prepare(byte[] zip)
+        public void Prepare(Payload payload,Action<string> progress)
         {
-            using (var archive=new ZipArchive(new MemoryStream(zip),ZipArchiveMode.Read)) {
-                long total=0;
-                if (archive.Entries.Count>512) throw new InvalidDataException("包内文件过多");
-                // A multi-file project needs its protected neighbours for .\helper.ps1 or call helper.cmd.
-                // A lone script keeps the delivery directory as its working directory.
-                if (archive.Entries.Count>1) command.WorkingDirectory=work;
-                bool entry=false;
-                foreach (var item in archive.Entries) {
-                    if (item.Length>Package.MaxBytes-total) throw new InvalidDataException("保护文件过大");
-                    total+=item.Length;
-                    var target=Target(item.FullName);
-                    entry |= item.FullName==package.Info.entry;
-                    using (var from=item.Open())
-                    using (var to=new FileStream(target,FileMode.CreateNew,FileAccess.Write,FileShare.None)) {
-                        files.Add(target);
-                        var buffer=new byte[32768];
-                        int n;
-                        while ((n=from.Read(buffer,0,buffer.Length))>0) {
-                            if (to.Length+n>item.Length) throw new InvalidDataException("文件长度不匹配");
-                            to.Write(buffer,0,n);
+            // A lone script keeps the delivery directory as its working directory.
+            if(payload.Files.Length>1) command.WorkingDirectory=work;
+            var buffer=new byte[65536];
+            long total=0;
+            int last=-1;
+            for(int i=0;i<payload.Files.Length;i++) {
+                var item=payload.Files[i];
+                var target=Target(item.path);
+                using (var from=payload.Open(i))
+                using (var to=new FileStream(target,FileMode.CreateNew,FileAccess.Write,FileShare.None)) {
+                    files.Add(target);
+                    int n;
+                    while ((n=from.Read(buffer,0,buffer.Length))>0) {
+                        if(to.Position+n>item.size) throw new InvalidDataException("文件长度不匹配");
+                        to.Write(buffer,0,n);
+                        total+=n;
+                        if(package.Info.data!=null) {
+                            int percent=(int)(total*100/payload.Total);
+                            if(percent!=last) progress("正在校验与解密 · "+(last=percent)+"%");
                         }
-                        if (to.Length!=item.Length) throw new InvalidDataException("文件不完整");
                     }
+                    if(to.Length!=item.size) throw new InvalidDataException("文件不完整");
                 }
-                if (!entry) throw new InvalidDataException("安装包中缺少指定入口");
             }
+            Array.Clear(buffer,0,buffer.Length);
         }
 
         public int Run()

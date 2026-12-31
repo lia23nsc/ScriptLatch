@@ -26,7 +26,7 @@ test('recommendation favours root scripts and leaves ambiguous choices to the au
   assert.equal(recommend(['自定义.bat','tools/install.cmd']),'')
   assert.match(diagnose([item('readme.txt')],'','tool'),/没有可运行/)
   assert.match(diagnose([item('a.cmd'),item('b.cmd')],'','tool'),/多个候选/)
-  assert.match(diagnose([item('a.cmd',maxBytes+1)],'a.cmd','tool'),/16 MB/)
+  assert.match(diagnose([item('a.cmd',maxBytes+1)],'a.cmd','tool'),/16 MiB/)
   assert.match(diagnose([item('.ssh/main.py')],'','tool'),/加密/)
 })
 

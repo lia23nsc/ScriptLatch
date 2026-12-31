@@ -16,6 +16,8 @@ namespace ScriptLatch
     public class Manifest
     {
         public int v;
+        public bool view;
+        public Asset data;
         public string product, name, mode, build, server, direct, entry;
         public PublicPoint publicKey;
         public Asset[] assets;
@@ -56,7 +58,8 @@ namespace ScriptLatch
             Info = h.sl;
             Uri server;
             Guid id;
-            if (h.alg != "dir" || h.enc != "A256GCM" || h.zip != null || Info == null || Info.v != 1 ||
+            if (h.alg != "dir" || h.enc != "A256GCM" || h.zip != null || Info == null ||
+                Info.v != (Info.view || Info.data!=null ? 2 : 1) ||
                 !Guid.TryParseExact(Info.build,"D",out id) || !Guid.TryParseExact(Info.product,"D",out id) ||
                 (Info.mode != "once" && Info.mode != "offline") ||
                 string.IsNullOrWhiteSpace(Info.name) || Info.name.Length > 48 ||
@@ -65,9 +68,16 @@ namespace ScriptLatch
                 (server.Scheme != "https" && !(server.Scheme == "http" && server.Host == "127.0.0.1")) ||
                 (Info.direct!=null && !ValidPair(Info.direct,Info.server)) ||
                 Info.assets == null || Info.assets.Length > 10000 ||
-                !Regex.IsMatch(Info.entry, @"\.(ps1|py|cmd|bat)$", RegexOptions.IgnoreCase))
+                (Info.view ? Info.entry!="" || Info.assets.Length!=0 :
+                    !Regex.IsMatch(Info.entry??"", @"\.(ps1|py|cmd|bat)$", RegexOptions.IgnoreCase)))
                 throw new InvalidDataException("不支持的安装包格式或授权地址");
-            CheckPath(Info.entry);
+            if(!Info.view) CheckPath(Info.entry);
+            if(Info.data!=null) {
+                CheckPath(Info.data.path);
+                if(Info.data.path.Contains("/") || !Info.data.path.EndsWith(".sldata",StringComparison.OrdinalIgnoreCase) ||
+                    Info.data.size<0 || Info.data.size>(17L<<40))
+                    throw new InvalidDataException("加密数据文件信息无效。");
+            }
             foreach (Asset asset in Info.assets) CheckPath(asset.path);
         }
 
@@ -83,12 +93,17 @@ namespace ScriptLatch
             if (String.IsNullOrEmpty(relative) || relative.Length > 180 ||
                 Regex.IsMatch(relative, @"[\x00-\x1f<>:""\\|?*\u202a-\u202e\u2066-\u2069]") ||
                 relative.Split('/').Any(p => p.Length==0 || p.EndsWith(".") || p.EndsWith(" ") ||
-                    Regex.IsMatch(p,@"^(con|prn|aux|nul|com\d|lpt\d)(\.|$)",RegexOptions.IgnoreCase)))
+                    Regex.IsMatch(p,@"^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(\.|$)",RegexOptions.IgnoreCase)))
                 throw new InvalidDataException("无效的包内相对路径");
         }
 
         public void Preflight()
         {
+            if(Info.data!=null) {
+                var data=new FileInfo(Path.Combine(Root,Info.data.path));
+                if(!data.Exists || data.Length!=Info.data.size)
+                    throw new IOException("加密数据文件缺失或长度异常，请与 EXE 放在同一目录\n"+Info.data.path);
+            }
             foreach (var asset in Info.assets)
             {
                 var file = new FileInfo(Path.Combine(Root, asset.path));

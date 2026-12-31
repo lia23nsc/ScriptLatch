@@ -77,9 +77,10 @@ namespace ScriptLatch
             var ui=new Shell();
             bool busy=false,review=false;
             ui.Heading.Text=info.name;
-            ui.Badge.Text=info.mode=="once"?"一次安装":"本机许可";
+            ui.Badge.Text=info.mode=="once"?(info.view?"一次查看":"一次安装"):"本机许可";
             ui.Address.Text=info.Addresses;
-            ui.Entry.Text="入口  "+info.entry+"   ·   外置文件 "+info.assets.Length+" 个";
+            ui.Entry.Text=(info.view?"受限查看  ·  不运行脚本":"入口  "+info.entry+"   ·   外置文件 "+info.assets.Length+" 个")+
+                (info.data==null?"":"\n加密数据  "+info.data.path);
             ui.Window.Closing+=(sender,e)=>{ if (busy) e.Cancel=true; };
             s.Progress=text=>ui.Status(text);
             Action refresh=delegate {
@@ -95,12 +96,25 @@ namespace ScriptLatch
                     case "closed": action="使用新码安装"; tip="原安装记录已关闭，请联系管理员核实后使用新码。"; break;
                     case "running": action="使用新码安装"; tip="上次安装结果未知，请先联系管理员核实。"; break;
                 }
+                if(info.view) {
+                    switch(s.Stage) {
+                        case "active": action="离线查看";tip="已绑定本机，可离线查看。";break;
+                        case "pending": tip="已查看过资料，本次仅确认结果，不会重新打开。";break;
+                        case "done": case "closed": case "running":
+                            action="使用新码查看";tip="请向发布者申请新的查看授权。";break;
+                        case "claiming": tip="继续验证上次的查看请求。";break;
+                        default:
+                            action="验证并查看";
+                            tip=info.mode=="once"?"首次显示资料后，本次可连续查看。关闭后需要新码。":"首次联网激活，之后本机当前 Windows 用户可离线查看。";
+                            break;
+                    }
+                }
                 ui.Label.Text=review?"原授权码":"授权码";
                 ui.Review.Visibility=review?Visibility.Visible:Visibility.Collapsed;
                 ui.Credentials.Visibility=(review?!s.HasCode:code)?Visibility.Visible:Visibility.Collapsed;
                 ui.Description.Text=review?"管理员审核后会另行提供新码。请不要在说明中填写密码或其他隐私信息。":tip;
-                ui.Primary.Content=review?"提交重装申请":action;
-                ui.Secondary.Content=review?"返回":"申请重装";
+                ui.Primary.Content=review?(info.view?"提交授权申请":"提交重装申请"):action;
+                ui.Secondary.Content=review?"返回":info.view?"申请重新授权":"申请重装";
                 ui.Secondary.Visibility=(s.Stage=="pending" || s.Stage=="claiming" || s.Stage=="active")?
                     Visibility.Collapsed:Visibility.Visible;
                 ui.Primary.IsEnabled=ui.Secondary.IsEnabled=ui.Code.IsEnabled=ui.Reason.IsEnabled=!busy;
@@ -113,7 +127,15 @@ namespace ScriptLatch
                 busy=true;
                 refresh();
                 try {
-                    var msg=await Task.Run(()=>review?s.Request(s.HasCode?"":value,reason):s.Run(value));
+                    string msg;
+                    if(info.view && !review && s.Stage!="pending") {
+                        using(var payload=await Task.Run(()=>s.OpenView(value))) {
+                            var viewer=new Viewer(ui.Window,payload,s.Watermark,s.MarkViewed);
+                            viewer.Window.ShowDialog();
+                            msg=viewer.Displayed?"已结束本次查看。":"未显示资料，请检查文件后重试。";
+                        }
+                        if(s.Stage=="pending") msg=await Task.Run(()=>s.Run(""));
+                    } else msg=await Task.Run(()=>review?s.Request(s.HasCode?"":value,reason):s.Run(value));
                     ui.Code.Clear();
                     ui.Reason.Clear();
                     review=false;
@@ -126,7 +148,7 @@ namespace ScriptLatch
                 }
             };
             refresh();
-            ui.Status("请核对上方服务地址，仅运行可信发布者提供的脚本。");
+            ui.Status(info.view?"仅在内置窗口显示带标识的资料，不提供复制、保存或打印。":"请核对上方服务地址，仅运行可信发布者提供的脚本。");
             ui.Window.Loaded+=(sender,e)=>{ if (ui.Credentials.IsVisible) ui.Code.Focus(); };
             return ui.Window;
         }
